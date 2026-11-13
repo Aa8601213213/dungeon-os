@@ -2,7 +2,7 @@
 
 An attack roll is already in a combat record (`attacks`). This module adds the rest, from the 5e API:
 a save-based action (a breath weapon), a Multiattack, a spell, and the few traits that change a turn.
-The same format serves a card, a list row and the stage's foe planner (combat-board.md, section 3).
+The same format serves a card, a list row and the stage's foe planner (docs/design/combat-board.md, section 3).
 
     {"id": "fire-breath", "name": "Fire Breath", "cost": "action", "kind": "zone",
      "save": {"ability": "dex", "dc": 21, "success": "none"},

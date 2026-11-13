@@ -5,7 +5,7 @@ or an area ability aimed at a point or a direction. The score is the expected da
 creature an area hits (and a cost for each ally in it), less the danger of the cell. The style of the creature sets the
 weights (`styles` in stage/data/arena.json). A limited ability (a slot, a recharge, a use a day) must hit two party
 members or kill, else the creature uses something cheaper. Abilities the stage cannot read are left to the DM.
-See combat-board.md, section 4.
+See docs/design/combat-board.md, section 4.
 """
 
 from __future__ import annotations

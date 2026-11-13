@@ -1,4 +1,4 @@
-// Blocks: low walls, ledges and stubs in a room (see blocks.md, stage/blocks.py). A block cell is a prop of kind `block_*`.
+// Blocks: low walls, ledges and stubs in a room (see docs/design/blocks.md, stage/blocks.py). A block cell is a prop of kind `block_*`.
 // The scene and the combat board both draw it with `blockThing`, in depth order with the figures.
 // A block in front of a figure fades, so the figure shows through (`fadedBlocks`).
 import { HH, HW, isWall, S, cellTop, unitDepth, wallHeight, type Geometry } from '@/lib/iso'

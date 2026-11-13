@@ -1,4 +1,4 @@
-"""The shapes of a combat room: a mask of floor cells, then the grid of a room with walls (see isometric-view.md).
+"""The shapes of a combat room: a mask of floor cells, then the grid of a room with walls (see docs/design/isometric-view.md).
 
 A shape is a function (w, h, rng) -> rows of booleans. `mask` picks a size, makes the shape, keeps the largest connected
 part, turns it at random (8 ways) and returns its cells. `grid_of` adds the walls: a wall `#` is a cell that touches
@@ -186,7 +186,7 @@ def turn(cells: list[tuple[int, int]], orient: int) -> list[tuple[int, int]]:
 
 
 def shrink(cells: list[tuple[int, int]], cap: tuple[int, int] = SET_BOX) -> list[tuple[int, int]]:
-    """The same room squeezed to fit in `cap` (a story set; see compact-set.md): every cell of the small room takes the look of the cell of the
+    """The same room squeezed to fit in `cap` (a story set; see docs/design/compact-set.md): every cell of the small room takes the look of the cell of the
     big room at the same relative place, so the shape and its turn stay. `cells` itself when it fits already, or when the squeeze breaks the room.
     The cells start at (1, 1), as `turn` leaves them."""
     x0, y0 = min(x for x, _ in cells), min(y for _, y in cells)

@@ -1,4 +1,4 @@
-// The 2:1 isometric view of a room (see isometric-view.md, "Geometry"). The scene and the arena use it.
+// The 2:1 isometric view of a room (see docs/design/isometric-view.md, "Geometry"). The scene and the arena use it.
 // The maths is pure, so a check can run it (check/iso.check.ts). The canvas functions are thin and touch the DOM only when called.
 
 export const HW = 32 // half the width of a cell diamond

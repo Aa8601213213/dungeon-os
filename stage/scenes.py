@@ -134,7 +134,7 @@ def prop_box(name: str) -> tuple[int, int, int, int]:
 
 
 def prop_pose(name: str) -> dict:
-    """The isometric pose of a prop (see isometric-view.md): {"pose": "upright"} or a band chain.
+    """The isometric pose of a prop (see docs/design/isometric-view.md): {"pose": "upright"} or a band chain.
 
     Band rows count from the top of the picture cropped to its alpha box, as in the atlas. A prop with no
     record in `prop_poses.json` gets a guess from its flags, its name and its size.
@@ -356,7 +356,7 @@ def _nearest(floor: list[tuple[int, int]], taken: set, want: tuple[float, float]
 
 
 def _wall_runs(grid: list[str]) -> dict[str, tuple[int, int, int]]:
-    """The longest run of wall that faces into the room and is not cut low (see isometric-view.md, "Wall cut rule"): north-facing
+    """The longest run of wall that faces into the room and is not cut low (see docs/design/isometric-view.md, "Wall cut rule"): north-facing
     (floor below it) and west-facing (floor to its right). Result: {"n": (row, first x, cells), "w": (column, first y, cells)}."""
     h, w = len(grid), len(grid[0])
     at = lambda x, y: grid[y][x] if 0 <= x < w and 0 <= y < h else None  # noqa: E731
@@ -413,7 +413,7 @@ def _block_look(template: str, walled: bool) -> dict:
 
 
 def _blocks_of(spec: dict, r: dict, grid: list[str], props: list[dict], decor: list[dict], full: bool, walled: bool) -> tuple[list, dict | None]:
-    """The blocks of a room (see blocks.md) and their look. None for a place with no `blocks` in its spec: a place saved before blocks
+    """The blocks of a room (see docs/design/blocks.md) and their look. None for a place with no `blocks` in its spec: a place saved before blocks
     keeps its room. The blocks are made for the full room; the story set shows them at their scaled places."""
     if r["blocks"] is None:
         return [], None
@@ -441,8 +441,8 @@ def _full_blocks(spec_json: str) -> tuple[list[str], list]:
 
 
 def room(spec: dict, stuff: tuple = (), full: bool = False) -> dict:
-    """A scene as an isometric room, for the browser (see isometric-view.md). By default it is the story set, a small room; `full`
-    gives the room of a fight: the same shape, props and walls at full size (see compact-set.md).
+    """A scene as an isometric room, for the browser (see docs/design/isometric-view.md). By default it is the story set, a small room; `full`
+    gives the room of a fight: the same shape, props and walls at full size (see docs/design/compact-set.md).
 
     The room is 14 x 11 cells, walled as `_make_grid` says; an open scene (a street,
     a forest) has floor everywhere. A scene with `shape=` has a room of that shape (`stage/rooms.py`), walled all round, with

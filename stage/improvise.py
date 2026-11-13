@@ -2,7 +2,7 @@
 
 The engine suggests a ruling from the words and from the tags of the object (stage/data/scenery.json, `board`), and sends
 the DM the text and the suggestion. The DM confirms or changes it, and runs it with the commands that exist (`attack ...
-spell`, `encounter condition`, `encounter use`). There is no second rules path. See combat-board.md, section 6.
+spell`, `encounter condition`, `encounter use`). There is no second rules path. See docs/design/combat-board.md, section 6.
 """
 
 from __future__ import annotations

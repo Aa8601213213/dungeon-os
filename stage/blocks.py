@@ -1,7 +1,7 @@
-"""Blocks: low walls, ledges and stubs that stand in a room for variety, cover and sight lines (see blocks.md).
+"""Blocks: low walls, ledges and stubs that stand in a room for variety, cover and sight lines (see docs/design/blocks.md).
 
 A block is a few cells of one or more heights. Each cell is a prop of the room, of kind `block_low`, `block_half`, `block_tall`
-or `block_pillar`. The room is made in two sizes (see compact-set.md): the blocks are made for the full room, and the story set
+or `block_pillar`. The room is made in two sizes (see docs/design/compact-set.md): the blocks are made for the full room, and the story set
 shows the same blocks at their scaled places, as one cell each.
 
 Pure functions: they read a room grid and give cells. `scenes.room` calls them. The same seed gives the same blocks.

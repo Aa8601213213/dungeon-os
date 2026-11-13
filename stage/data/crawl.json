@@ -1,5 +1,5 @@
 {
-  "_comment": "Site themes and icons. Tile paths are relative to the DCSS pack (assets/dcss); a family name takes its numbered variants (wall_variants: only the first n). 'lpc:<floor>' is an LPC floor from scenery.json. See dungeon-crawl.md.",
+  "_comment": "Site themes and icons. Tile paths are relative to the DCSS pack (assets/dcss); a family name takes its numbered variants (wall_variants: only the first n). 'lpc:<floor>' is an LPC floor from scenery.json. See docs/design/dungeon-crawl.md.",
   "themes": {
     "dungeon": {
       "style": "rooms",

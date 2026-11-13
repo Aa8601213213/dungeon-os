@@ -5,7 +5,7 @@ The DM adds them with `dnd-cli map place`; a place it marks hidden stays off
 the players' map until `map reveal`. A map with `"in": "<parent-map>"` is the
 inside of the parent's place with the same id; a site is the inside of the
 place with the site's id. Place ids are unique in the campaign and are also
-scene location ids. See dungeon-crawl.md.
+scene location ids. See docs/design/dungeon-crawl.md.
 """
 
 from __future__ import annotations

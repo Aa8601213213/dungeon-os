@@ -51,7 +51,7 @@ def floor_box(grid: list[str]) -> tuple[int, int, int, int]:
 
 def scale_cell(cell: Cell, src: list[str], dst: list[str]) -> Cell:
     """The cell of room `dst` at the same relative place in its floor box as `cell` has in the floor box of room `src`. The two rooms are
-    the story set and the full room of one scene (see compact-set.md). The cell may be a wall or a prop: the caller takes the nearest free one."""
+    the story set and the full room of one scene (see docs/design/compact-set.md). The cell may be a wall or a prop: the caller takes the nearest free one."""
     sx, sy, sw, sh = floor_box(src)
     dx, dy, dw, dh = floor_box(dst)
     return math.floor(dx + (cell[0] - sx + 0.5) / sw * dw), math.floor(dy + (cell[1] - sy + 0.5) / sh * dh)

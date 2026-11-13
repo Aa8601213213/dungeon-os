@@ -1,5 +1,5 @@
 {
-  "_comment": "Treasure by challenge rating for `dnd-cli loot roll`. A coin is [dice, times]. `rarity` weights add up to 100 (cumulative is not needed). `items` are fixed items by rarity: potions, scrolls, tools. They never roll perks. `gear` is armor, weapons and accessories: `chance` is the chance by rarity that an item is gear, `types` are the roll weights of the gear types, `bases` are the plain names. Gear of uncommon rarity and above rolls perks from stage/data/perks.json. A legendary item is never listed: the DM writes it. See combat-board.md, section 7.",
+  "_comment": "Treasure by challenge rating for `dnd-cli loot roll`. A coin is [dice, times]. `rarity` weights add up to 100 (cumulative is not needed). `items` are fixed items by rarity: potions, scrolls, tools. They never roll perks. `gear` is armor, weapons and accessories: `chance` is the chance by rarity that an item is gear, `types` are the roll weights of the gear types, `bases` are the plain names. Gear of uncommon rarity and above rolls perks from stage/data/perks.json. A legendary item is never listed: the DM writes it. See docs/design/combat-board.md, section 7.",
   "no_treasure": [
     "beast",
     "ooze",

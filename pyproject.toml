@@ -1,7 +1,7 @@
 [project]
 name = "dungeon-os"
 version = "0.1.0"
-description = "Add your description here"
+description = "An agentic Dungeon Master for D&D 5e with a visual web stage"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [

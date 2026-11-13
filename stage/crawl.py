@@ -3,7 +3,7 @@
 The DM sets a site with `dnd-cli site set` (a theme, a size, and points of
 interest by depth). This module makes the layout from a seed, places the
 points of interest, and does the sight and the walking. It never calls the DM:
-the stage server sends the prompts that `walk` asks for. See dungeon-crawl.md.
+the stage server sends the prompts that `walk` asks for. See docs/design/dungeon-crawl.md.
 
 A site file (`{campaign}/stage/sites/<id>.json`) holds the whole layout, so it
 is secret. `view` gives the browser only what the party has seen.

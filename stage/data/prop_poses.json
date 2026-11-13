@@ -1,5 +1,5 @@
 {
- "_comment": "Isometric pose of every scene prop (see isometric-view.md). pose 'upright': draw the picture as is, feet on the tile centre. pose 'bands': cut the picture into bands from the top down. first: 'V' (vertical, stands up) or 'H' (horizontal, lies flat); the bands alternate. splits: the row where each band ends (one fewer than bands). bands: [size, thickness] per band. A vertical band: size = height scale, thickness = depth it goes back. A horizontal band: size = depth scale forward, thickness = how far it drops down. width: scale of the picture along its own axis. Tuned by eye in the prop tuner, 2026-10-17.",
+ "_comment": "Isometric pose of every scene prop (see docs/design/isometric-view.md). pose 'upright': draw the picture as is, feet on the tile centre. pose 'bands': cut the picture into bands from the top down. first: 'V' (vertical, stands up) or 'H' (horizontal, lies flat); the bands alternate. splits: the row where each band ends (one fewer than bands). bands: [size, thickness] per band. A vertical band: size = height scale, thickness = depth it goes back. A horizontal band: size = depth scale forward, thickness = how far it drops down. width: scale of the picture along its own axis. Tuned by eye in the prop tuner, 2026-10-17.",
  "bookshelf": {
   "pose": "bands",
   "first": "H",

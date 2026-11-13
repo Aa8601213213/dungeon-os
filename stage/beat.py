@@ -157,7 +157,7 @@ def parse(text: str) -> list[dict]:
             events.append({"type": command, "actor": _check_id(parts[0], line_no, "actor"),
                            "side": parts[1] if len(parts) == 2 else "ally"})
         elif command == "walk":
-            continue  # gone: a scene has no walking (compact-set.md). An old DM session may still write it; it does nothing.
+            continue  # gone: a scene has no walking (docs/design/compact-set.md). An old DM session may still write it; it does nothing.
         elif command == "leave":
             if not rest:
                 raise BeatError(f"line {line_no}: @leave needs an actor id. {USAGE}")

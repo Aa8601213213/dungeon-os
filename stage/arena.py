@@ -3,7 +3,7 @@
 A grid is a list of rows of one-character tiles. The shared helpers (lines, sight, walking distance,
 tile atlas) do not know what a tile means: each caller passes the tiles that block sight or that can be
 walked on. `crawl.py` walks 4 directions over its own tiles. The arena (below) walks 8 directions over
-its own tiles, and `stage/board.py` runs the rules on it. See combat-board.md.
+its own tiles, and `stage/board.py` runs the rules on it. See docs/design/combat-board.md.
 """
 
 from __future__ import annotations

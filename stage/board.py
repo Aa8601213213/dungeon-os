@@ -3,7 +3,7 @@
 The turn tracker (`state.json` `active_encounter`, `dnd_cli/combat/`) keeps the order, the HP, the
 conditions and the action pips. This module adds where each unit stands, and the rules of the board:
 walking, reach, sight and cover. It calls `dnd_cli/combat/` for rolls and damage. It never calls the DM.
-See combat-board.md.
+See docs/design/combat-board.md.
 """
 
 from __future__ import annotations

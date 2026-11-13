@@ -1,4 +1,4 @@
-"""Checks for the story set (compact-set.md): a scene shows a small room, a fight is in the full room, and each actor keeps its place.
+"""Checks for the story set (docs/design/compact-set.md): a scene shows a small room, a fight is in the full room, and each actor keeps its place.
 
 Run from the repo root:  .venv/bin/python tests/test_set.py
 """

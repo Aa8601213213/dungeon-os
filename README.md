@@ -1,8 +1,17 @@
 # dungeon-os
 
-This is the main repository for Dungeon OS, an open-source operating system for Dungeons and Dragons.
+Dungeon OS is an AI Dungeon Master for D&D 5e. The DM is an agent. A rules engine does the arithmetic. A pixel-art web stage shows the game.
 
-This outer folder is for the development of the Dungeon OS kernel, enter the `dungeon-os` folder to experience the Dungeon OS userland.
+## Layout
+
+- `dnd_cli/` — the rules engine and the `dnd-cli` command (dice, combat, saves, sheets, canon).
+- `stage/` — the stage server, the game logic and the web client (`stage/web`).
+- `view/` — the launcher, the settings and the earlier terminal view.
+- `core/` — shared data and file helpers.
+- `game/` — the DM's working folder: campaigns, skills and schemas.
+- `tts/` — the voice service (a separate uv project).
+- `tests/` — the test suites. Run `python tests/run_all.py`.
+- `docs/design/` — design notes for the larger features.
 
 ## Playing
 
@@ -40,14 +49,14 @@ a region) and the levels above it; pick a known place to travel there. In a
 dungeon or building (`dnd-cli site set`, `@explore`), the party walks a
 generated floor plan with the arrow keys, WASD, or a click. Sight, fog, and
 wandering-monster checks run in the stage; the DM is called only when the
-party finds something. Design: `dungeon-crawl.md`.
+party finds something. Design: `docs/design/dungeon-crawl.md`.
 
 A fight runs on a board by default: `dnd-cli encounter start goblin:3`. Use `--no-arena` for a fight with no board.
 The stage builds a room from the place where the party is. A fight in a scene is
 fought in the room of that scene, with each character on the cell where the scene
 shows them. A fight in a site, or in an empty field, is fought in a new room of one
 of 17 shapes. The room has cover, hazards, light and fog. The scene and the board
-use one isometric renderer (`isometric-view.md`).
+use one isometric renderer (`docs/design/isometric-view.md`).
 
 Players walk and attack on the table screen or on their phones. The phone shows
 the hand of the character. The hand has weapons, spells and the common actions,
@@ -59,7 +68,7 @@ The stage plays the ordinary creatures. It uses a score and a style. The DM
 plays only named creatures and bosses. The DM hears one summary each round.
 
 After the fight, `dnd-cli encounter end` splits the XP. `dnd-cli loot roll`
-rolls treasure for the DM to give. Design and status: `combat-board.md`.
+rolls treasure for the DM to give. Design and status: `docs/design/combat-board.md`.
 
 **New Game** asks for a name, an optional pitch, and who makes the party:
 the player (default) or the DM, from the pitch (for example, the characters

@@ -6,7 +6,7 @@ Nothing here loads or saves a file: the caller does, through dnd_cli.character.
 
 A row is an *instance*: name, quantity, equipped, rarity, and a reference to what it is (`type`, `base`).
 The *definition* comes from the 5e API data (`equip_base`), from core/data/items.json (a profile), or from the row
-itself (a field of the row wins: a `profile` is a DM ruling). See combat-board.md, section 6.
+itself (a field of the row wins: a `profile` is a DM ruling). See docs/design/combat-board.md, section 6.
 
 A weapon or armor that comes from a row has an `item` field in `weapons[]` or `armor`: the name of its row. That
 link, and not the name of the attack, tells which gear a perk or a flag belongs to. See `link_gear`.

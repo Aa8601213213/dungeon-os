@@ -2,7 +2,7 @@
 
 Weapons, damage spells, the common actions (Dash, Disengage, Dodge, Help, Hide, Shove) and class features, as one list of
 abilities in the format of dnd_cli/abilities.py, each with the reason it is off now. The player picks one; `act` runs it
-with the rules of the board (stage/board.py). See combat-board.md, sections 3 and 5.
+with the rules of the board (stage/board.py). See docs/design/combat-board.md, sections 3 and 5.
 """
 
 from __future__ import annotations

@@ -144,7 +144,7 @@ def apply(state: dict, event: dict) -> dict:
                 if aid in s["actors"]:
                     s["actors"][aid] = {**s["actors"][aid], "cell": v["cell"], "facing": v["facing"]}
     elif kind in ("stand", "walk"):
-        pass  # old logs only: a scene has no walking now (compact-set.md)
+        pass  # old logs only: a scene has no walking now (docs/design/compact-set.md)
     elif kind == "join":
         # A companion steps on stage now and comes with every later scene (the CLI keeps the roster in state.json).
         old = s["actors"].get(event["actor"], {})

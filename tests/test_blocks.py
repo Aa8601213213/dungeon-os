@@ -1,4 +1,4 @@
-"""Checks for blocks (blocks.md): made for the full room, shown in the set, cover and sight on the board, the DM's count.
+"""Checks for blocks (docs/design/blocks.md): made for the full room, shown in the set, cover and sight on the board, the DM's count.
 
 Run from the repo root:  .venv/bin/python tests/test_blocks.py
 """

@@ -25,7 +25,7 @@ from dnd_cli.campaign import GAME_DIR
 
 SETTINGS_PATH = GAME_DIR / "settings.json"
 
-COMBAT_DEFAULTS: dict = {"reaction_seconds": 10, "round_summary": True}  # see combat-board.md, "Settings"
+COMBAT_DEFAULTS: dict = {"reaction_seconds": 10, "round_summary": True}  # see docs/design/combat-board.md, "Settings"
 
 VOICE_PARTS_DEFAULTS: dict = {"narration": True, "npc": True, "player": False}
 

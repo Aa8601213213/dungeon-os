@@ -1,4 +1,4 @@
-"""A fight starts in the room of the scene, with the party where it stood (isometric-view.md, Goal 4), at the same relative place (compact-set.md).
+"""A fight starts in the room of the scene, with the party where it stood (docs/design/isometric-view.md, Goal 4), at the same relative place (docs/design/compact-set.md).
 
 Run from the repo root:  .venv/bin/python tests/visual_scene_fight.py [screenshot-dir]
 (or `tests/run_all.py --visual`). Needs Google Chrome and a built web UI (`npm run build` in stage/web).
