@@ -1,7 +1,8 @@
 {
   "permissions": {
     "allow": [
-      "Bash(uv run:*)",
+      "Bash(uv run dnd-cli:*)",
+      "Bash(uv run roll:*)",
       "Edit(./campaigns/**)",
       "Write(./campaigns/**)"
     ]
