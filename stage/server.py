@@ -37,6 +37,7 @@ import re
 import sys
 import threading
 import time
+import unicodedata
 from collections.abc import Callable, Iterable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -500,7 +501,7 @@ class Stage:
 
     async def submit(self, text: str) -> None:
         """Type a player's line into the DM's prompt and press Enter."""
-        line = " ".join(text.split())
+        line = clean_line(text)
         if not line:
             return
         if self.dm.alive:
@@ -514,6 +515,11 @@ class Stage:
 
     def dm_ready(self) -> bool:
         return self.state["dm"].get("status") == "idle"
+
+
+def clean_line(text: str) -> str:
+    """One line for the DM's terminal. A control character (Ctrl-C, Esc, DEL) would drive the TUI, not type text, so it becomes a space."""
+    return " ".join("".join(" " if unicodedata.category(ch) == "Cc" else ch for ch in text).split())
 
 
 def with_rules(stage: Stage, fn, keep=None):

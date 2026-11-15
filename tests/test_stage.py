@@ -1329,6 +1329,17 @@ def test_seats() -> None:
         asyncio.run(routes())
 
 
+def test_clean_line() -> None:
+    print("a player's line cannot drive the DM terminal")
+    from stage.server import clean_line
+
+    check("plain text is kept", clean_line("I open the door.") == "I open the door.")
+    check("white space collapses to one line", clean_line("a\n\tb   c\r\nd") == "a b c d")
+    check("Ctrl-C and Esc do not reach the terminal", clean_line("hi\x03 there\x1b[2J") == "hi there [2J")
+    check("DEL and the C1 range are removed", clean_line("a\x7fb\x9bc") == "a b c")
+    check("accents and emoji are kept", clean_line("café \u2694") == "café \u2694")
+
+
 def test_table_talk() -> None:
     print("several players: whispers, awaited answers, turn rules")
     import asyncio
@@ -1903,6 +1914,7 @@ if __name__ == "__main__":
     test_attack_opens_a_fight()
     test_seats()
     test_notices()
+    test_clean_line()
     test_table_talk()
     test_local_only()
     test_crawl()
