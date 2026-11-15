@@ -19,6 +19,7 @@ turn and must finish in milliseconds.
 import json
 import os
 import re
+import shlex
 import sys
 
 ROLL_CMD = re.compile(r"uv run roll\s+(\S+)")
@@ -47,6 +48,40 @@ CLI_LABELS = (
     (r"(get|search|list|info)\b", "Looking up the rules"),
 )
 ROLL_DICE = re.compile(r"^Rolled: (\S+): \[([^\]]*)\]")
+
+
+SAFE_START = (("uv", "run", "dnd-cli"), ("uv", "run", "roll"))
+SHELL_BREAKS = {"&&", ";", "||", "|"}
+SHELL_UNSAFE = {">", ">>", "<", "&", "(", ")", "<<", ">&", "2>", "2>&1"}
+
+
+def allowed_command(command: str) -> bool:
+    """True when every part of a Bash command is `uv run dnd-cli ...` or `uv run roll ...`.
+
+    The permission rules match one plain command. A command with `&&`, a pipe or a
+    backslash line break fails that match and stops the game for a prompt. Here each
+    part is checked on its own. Anything unclear returns False: the hook then says
+    nothing and Claude Code decides as before.
+    """
+    if re.search(r"`|\$\(|\$\{", command):
+        return False
+    text = command.replace("\\\n", " ").replace("\n", " ; ")
+    try:
+        lexer = shlex.shlex(text, posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        tokens = list(lexer)
+    except ValueError:
+        return False
+    parts: list[list[str]] = [[]]
+    for token in tokens:
+        if token in SHELL_BREAKS:
+            parts.append([])
+        elif token in SHELL_UNSAFE or (set(token) <= set("&|;<>()") and token not in SHELL_BREAKS):
+            return False
+        else:
+            parts[-1].append(token)
+    parts = [part for part in parts if part]
+    return bool(parts) and all(tuple(part[:3]) in SAFE_START for part in parts)
 
 
 def roll_event(data: dict) -> dict | None:
@@ -143,6 +178,9 @@ def main() -> None:
             return
         event = {"type": "dm_status", "status": "waiting", "reason": kind, "message": data.get("message", "")}
     elif name == "PreToolUse":
+        if data.get("hook_event_name") and data.get("tool_name") == "Bash" and allowed_command((data.get("tool_input") or {}).get("command", "")):
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow",
+                                                     "permissionDecisionReason": "only dnd-cli and roll"}}))
         label = activity_label(data.get("tool_name", ""), data.get("tool_input"))
         if label is None:
             return

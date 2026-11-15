@@ -325,6 +325,30 @@ def test_scenes() -> None:
         check("an unknown prop names itself for the gap log", e.prop == "statue_of_ilmater")
 
 
+def test_hook_allow() -> None:
+    print("hook allows only dnd-cli and roll, in any shape")
+    import sys as _sys
+    _sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "stage"))
+    import hook
+
+    ok = hook.allowed_command
+    check("a plain dnd-cli command", ok("uv run dnd-cli check sireth stealth --dc 12"))
+    check("a roll with a secret comment", ok("uv run roll 1d20+5 -v  # secret"))
+    check("two commands joined with &&", ok("uv run dnd-cli attack a sword b && uv run dnd-cli encounter next"))
+    check("a backslash line break", ok("uv run dnd-cli show beat \\\n  --text hi"))
+    check("separate lines", ok("uv run dnd-cli state time +2h\nuv run roll 1d6"))
+    check("quoted text with ; and && stays one argument", ok("uv run dnd-cli show beat --text 'Wait; run && hide'"))
+    check("another program is refused", not ok("rm -rf /"))
+    check("a second command that is not ours is refused", not ok("uv run dnd-cli get monsters/goblin; rm -rf /"))
+    check("a pipe to another program is refused", not ok("uv run dnd-cli list monsters | sh"))
+    check("a substitution is refused", not ok("uv run dnd-cli show beat --text $(id)") and not ok("uv run dnd-cli x `id`"))
+    check("a redirect is refused", not ok("uv run dnd-cli list monsters > /etc/x") and not ok("uv run dnd-cli list monsters 2>&1"))
+    check("a background job is refused", not ok("uv run dnd-cli list monsters & sleep 9"))
+    check("another uv run is refused", not ok("uv run python -c 'print(1)'") and not ok("uv run --with evil dnd-cli x"))
+    check("a variable prefix is refused", not ok("X=1 uv run dnd-cli list monsters"))
+    check("an empty or broken command is refused", not ok("") and not ok("uv run dnd-cli 'open"))
+
+
 def test_rolls() -> None:
     print("dice hook / roll state")
     import sys as _sys
@@ -1907,6 +1931,7 @@ if __name__ == "__main__":
     test_initial_prompt()
     test_actors()
     test_scenes()
+    test_hook_allow()
     test_rolls()
     test_activity()
     test_party()
