@@ -385,7 +385,6 @@ def test_local_only() -> None:
           not request_allowed("websocket", "GET", {**home, "origin": "http://pi.example.ts.net:3842"}, pi))
     check("a foreign Host is still refused with allowed hosts", not request_allowed("http", "GET", {"host": "evil.example:3842"}, pi))
 
-    import socket
 
     from view import launch
 
@@ -645,8 +644,6 @@ def test_placement() -> None:
 
 def test_roster() -> None:
     print("companions, sides and props")
-    import contextlib, io, sys as _sys
-    from dnd_cli.commands import show_cmd
 
     e = beat.parse("@join ilvuur\n@join qorlia neutral\n@side ilvuur hostile\n@leave qorlia\n@scene hall -ilvuur -qorlia\n@enter ilvuur on back-right")
     check("@join defaults to ally", e[0] == {"type": "join", "actor": "ilvuur", "side": "ally"})
@@ -731,7 +728,8 @@ def test_explore_beat() -> None:
           "pc" in state.apply(room, {"type": "scene", "location": "inn"})["actors"])
     check("@scene of a new place starts empty", not state.apply(room, {"type": "scene", "location": "road"})["actors"])
 
-    import io, sys as _sys
+    import io
+    import sys as _sys
     with tempfile.TemporaryDirectory() as tmp:
         c = Path(tmp)
         maps.place(c, "city", "crypt", [])
@@ -833,7 +831,6 @@ async def api(app, method, target, body=None, device=HOST_DEVICE):
 def test_creator() -> None:
     print("creator: first prompt, snapshot, queue, routes")
     import asyncio
-    import shutil
     import sys
 
     from stage import server
@@ -1064,10 +1061,7 @@ def test_seats() -> None:
     print("seats and host: who may do what")
 
     import asyncio
-    import shutil
-    import subprocess
 
-    from dnd_cli import character
     from dnd_cli.combat import tracker
     from stage.seats import SeatError, Seats, sid
     from stage.server import create_app
@@ -1338,8 +1332,6 @@ def test_seats() -> None:
 def test_table_talk() -> None:
     print("several players: whispers, awaited answers, turn rules")
     import asyncio
-    import shutil
-    import subprocess
 
     from dnd_cli.combat import tracker
     from stage.server import create_app
@@ -1509,7 +1501,10 @@ def test_table_talk() -> None:
 
 def test_activity() -> None:
     print("dm activity feed")
-    import hook, io, os, sys as _sys
+    import hook
+    import io
+    import os
+    import sys as _sys
     label = hook.activity_label
     check("skills", label("Skill", {"skill": "worldbuilding"}) == "Studying the art of worldbuilding"
           and label("Skill", {"skill": "stage"}) == "Rehearsing the stagecraft"
@@ -1573,7 +1568,8 @@ def test_activity() -> None:
 
 def test_party() -> None:
     print("the party comes with @scene")
-    import io, sys as _sys
+    import io
+    import sys as _sys
     from dnd_cli.commands import show_cmd
 
     def show(c: Path, text: str) -> list[dict]:
@@ -1618,9 +1614,6 @@ def test_party() -> None:
 def test_player_actions() -> None:
     print("roll requests, party view, and the player's own actions")
     import asyncio
-    import shutil
-    import subprocess
-    import sys
 
     from dnd_cli import character, effects
     from dnd_cli.combat import encounters, records, tracker

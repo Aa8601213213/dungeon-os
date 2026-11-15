@@ -32,3 +32,26 @@ package = true
 
 [tool.setuptools.packages.find]
 include = ["dnd_cli", "dnd_cli.*", "view", "view.*", "stage", "stage.*", "core", "core.*"]
+
+[dependency-groups]
+dev = [
+    "pyright>=1.1.414",
+    "ruff>=0.17.5",
+]
+
+[tool.ruff]
+line-length = 200
+target-version = "py314"
+extend-exclude = ["tts", "stage/web", ".claude", "assets"]
+
+[tool.ruff.lint]
+select = ["E", "F"]
+ignore = ["E501", "E701", "E702", "E731", "E741", "E402"]
+
+[tool.pyright]
+include = ["dnd_cli", "stage", "view", "core"]
+exclude = ["**/__pycache__", "stage/web", "tts"]
+typeCheckingMode = "basic"
+pythonVersion = "3.14"
+venvPath = "."
+venv = ".venv"

@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Git does not track .git/hooks. Link ours into it.
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+for h in pre-commit pre-push; do ln -sf "../../scripts/hooks/$h" "$root/.git/hooks/$h"; done
+echo "hooks installed: pre-commit (fast), pre-push (full)"

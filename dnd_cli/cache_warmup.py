@@ -2,7 +2,6 @@
 
 from dnd_cli.api import api_list, api_get
 from dnd_cli.cache import load_cache
-from typing import Optional
 
 
 def warmup_cache(resource: str, force: bool = False) -> tuple[int, int]:

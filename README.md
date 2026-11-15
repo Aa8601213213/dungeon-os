@@ -13,6 +13,15 @@ Dungeon OS is an AI Dungeon Master for D&D 5e. The DM is an agent. A rules engin
 - `tests/` — the test suites. Run `python tests/run_all.py`.
 - `docs/design/` — design notes for the larger features.
 
+## Development checks
+
+```bash
+scripts/install-hooks   # once: pre-commit runs the fast checks, pre-push runs the full check
+scripts/check           # ruff, pyright (error count must not grow), test suites, tts tests, web lint and types
+scripts/check --fast    # ruff, plus web checks if web files changed
+scripts/check --visual  # full check, plus the Chrome checks
+```
+
 ## Playing
 
 ```bash

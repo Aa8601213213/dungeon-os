@@ -147,7 +147,6 @@ def main() -> int:
                     return len(seen) == len(cells)
 
                 friends = [tuple(f["cell"]) for f in cast if f["side"] in ("party", "ally")]
-                foes = [tuple(f["cell"]) for f in cast if f["side"] == "hostile"]
                 check("the party and its companions stand together in a room with wings", len(friends) == 6 and together(friends), str(friends))
                 spread = [tuple(f["cell"]) for f in cast if not f["onProp"]]
                 check("no two figures overlap on the screen (2 or more across or deep)",

@@ -26,10 +26,10 @@ import visual_roll_window as v  # noqa: E402
 import websockets  # noqa: E402
 
 from dnd_cli.combat import tracker  # noqa: E402
-from stage import arena, beat, board, scenes, state as stage_state  # noqa: E402
+from stage import beat, board, scenes, state as stage_state  # noqa: E402
 from stage.server import create_app  # noqa: E402
 from test_rules import campaign, fight  # noqa: E402
-from visual_stage_cast import CAST, show  # noqa: E402
+from visual_stage_cast import show  # noqa: E402
 
 check, REPO = v.check, v.REPO
 

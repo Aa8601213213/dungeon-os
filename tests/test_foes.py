@@ -119,7 +119,7 @@ def test_fireball() -> None:
         pl = foes.plan(c, state, a, "mage")
         check("with no slots left, no spell is planned", pl["kind"] != "zone")
         mage["slots"] = {"1": 4, "2": 3, "3": 3, "4": 0, "5": 0}
-        fireball = next(x for x in mage["abilities"] if x["name"] == "Fireball")
+        _fireball = next(x for x in mage["abilities"] if x["name"] == "Fireball")
         lines = foes.play_foe(c, state, a, "mage", rng=Fixed(12, 3, 3, 12, 3, 3, 12, 3, 3))["lines"]
         check("it casts: a slot is spent, the heroes save", any("uses" in ln for ln in lines) and sum("save" in ln for ln in lines) >= 2 and mage["slots"]["3"] == 2 or mage["slots"] != {"1": 4, "2": 3, "3": 3, "4": 0, "5": 0}, str(lines[:3]))
         # an ally in the fire costs
@@ -226,7 +226,7 @@ def test_dm_only() -> None:
     print("foes: what is left to the DM")
     with tempfile.TemporaryDirectory() as tmp:
         c, state, a = battle(tmp, ["adult-red-dragon"], {"aragorn": (2, 3), "legolas": (2, 4), "adult-red-dragon": (8, 3)})
-        dragon = state["active_encounter"]["monsters"]["adult-red-dragon"]
+        _dragon = state["active_encounter"]["monsters"]["adult-red-dragon"]
         pl = foes.plan(c, state, a, "adult-red-dragon")
         check("the stage plans only abilities it can run (breath and attacks), never a legendary action",
               pl["kind"] in ("zone", "multiattack") and pl.get("ability") in ("fire-breath", "multiattack"))

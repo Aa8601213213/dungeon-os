@@ -20,7 +20,7 @@ from pathlib import Path
 from dnd_cli import actions, canon, character, dice, effects, loot, resources, sheet
 from dnd_cli.combat import encounters, records, resolve, rolls, smite, tracker, wounds
 from dnd_cli import item as items
-from dnd_cli.commands import session_cmd
+from dnd_cli.commands import canon_cmd, session_cmd
 from dnd_cli.errors import RulesError
 
 REPO = Path(__file__).resolve().parents[1]
@@ -755,6 +755,15 @@ def test_session_end(c: Path) -> None:
     check("threads are swept", data["threads"][0]["staleness_count"] == 1)
     check("the session is closed and logged", data["last_session_written"] == 1
           and "## Session 1" in (c / "session_log.md").read_text() and lines[-1].startswith("Session 1 closed"))
+    # `canon close-session` once raised UnboundLocalError (the handler reassigned its own argument)
+    real_run, out = canon_cmd._run, io.StringIO()
+    canon_cmd._run = lambda campaign, go: go(c)
+    try:
+        with contextlib.redirect_stdout(out):
+            code = canon_cmd.execute_close_session(None, 2, True)
+    finally:
+        canon_cmd._run = real_run
+    check("close-session runs and closes the next session", code == 0 and "Session 2 closed" in out.getvalue())
     check("a second run is refused (the next session must touch a clock)", raises(lambda: session_cmd.end(c, "again", [], [])))
     check("game time is set", json.loads((c / "state.json").read_text())["game_time"] == "Day 2")
 

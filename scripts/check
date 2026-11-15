@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# One local check. Stops at the first failure.
+#   scripts/check            full: ruff, pyright count, test suites, tts tests, web lint + types
+#   scripts/check --fast     ruff, plus the web checks only if web files changed (for pre-commit)
+#   scripts/check --visual   full, plus the Chrome checks
+set -euo pipefail
+cd "$(dirname "$0")/.."
+PY=.venv/bin/python
+mode="${1:-full}"
+step() { printf '\n== %s\n' "$1"; }
+
+step "ruff"
+.venv/bin/ruff check .
+
+web_changed() { ! git diff --quiet HEAD -- stage/web/src stage/web/package.json 2>/dev/null || [ -n "$(git ls-files --others --exclude-standard stage/web/src)" ]; }
+web_checks() {
+  step "web: oxlint"
+  (cd stage/web && npm run lint --silent -- --quiet)
+  step "web: tsc"
+  (cd stage/web && npx tsc -b)
+}
+
+if [ "$mode" = "--fast" ]; then
+  if web_changed; then web_checks; fi
+  echo; echo "fast checks passed"; exit 0
+fi
+
+step "pyright (error count must not grow)"
+count=$( (.venv/bin/pyright --outputjson 2>/dev/null || true) | $PY -c "import json,sys;print(json.load(sys.stdin)['summary']['errorCount'])")
+base=$(cat scripts/pyright-baseline.txt)
+echo "pyright errors: $count (baseline $base)"
+if [ "$count" -gt "$base" ]; then echo "More pyright errors than the baseline. Fix the new ones."; exit 1; fi
+if [ "$count" -lt "$base" ]; then echo "Fewer errors. Lower the baseline: echo $count > scripts/pyright-baseline.txt"; fi
+
+step "test suites"
+if [ "$mode" = "--visual" ]; then $PY tests/run_all.py --visual; else $PY tests/run_all.py; fi
+
+step "tts tests"
+if [ -x tts/.venv/bin/python ]; then
+  for t in tts/tests/test_*.py; do (cd tts/tests && ../.venv/bin/python "$(basename "$t")" >/dev/null) && echo "ok   $(basename "$t")" || { echo "FAIL $(basename "$t")"; exit 1; }; done
+else
+  echo "skipped: tts/.venv not found (run uv sync in tts)"
+fi
+
+web_checks
+echo; echo "all checks passed"

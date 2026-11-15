@@ -186,8 +186,8 @@ def execute_session_report(campaign: str | None, session: int | None) -> int:
 def execute_close_session(campaign: str | None, session: int | None, force: bool) -> int:
     def go(campaign_dir):
         data = canon.load(campaign_dir)
-        session = _session(data, session)
-        report = canon.session_end_report(data, session)
+        number = _session(data, session)
+        report = canon.session_end_report(data, number)
         if report["warnings"] and not force:
             print(json.dumps(report, indent=2), file=sys.stderr)
             print(
@@ -196,8 +196,8 @@ def execute_close_session(campaign: str | None, session: int | None, force: bool
                 file=sys.stderr,
             )
             return 1
-        canon.close_session(data, session)
+        canon.close_session(data, number)
         canon.save(campaign_dir, data)
-        print(f"Session {session} closed. last_session_written={session}")
+        print(f"Session {number} closed. last_session_written={number}")
         return 0
     return _run(campaign, go)
