@@ -1,5 +1,5 @@
 // A prop in the isometric view: one picture cut into 1 to 4 bands, each standing up (V) or lying flat (H)
-// (see docs/design/isometric-view.md, "Prop poses"; port of iso-prototype/bands.js). The maths is pure, so a check can run it
+// (see docs/design/isometric-view.md, "Prop poses"; port of the old bands.js prototype). The maths is pure, so a check can run it
 // (check/props.check.ts). The canvas code is thin and touches the DOM only when called.
 
 export const SIDE = 0.62 // made side face of a vertical band

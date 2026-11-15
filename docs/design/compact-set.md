@@ -57,7 +57,7 @@ Start the build in a NEW session. Read this file first. See also `isometric-view
 - Tests: set placement, scale mapping, free-cell fallback, fight start from a set, old `walk` event refold, click action text.
 
 ## Open items (decide in the build session)
-- How the set size comes from the full room: a smaller generated room from the same spec, with slot props kept (chosen). The room shape generator in `iso-prototype/rooms.js` needs a "set" size class. Check that every shape still gives a valid room at small size.
+- How the set size comes from the full room: a smaller generated room from the same spec, with slot props kept (chosen). The room shape generator in `stage/rooms.py` needs a "set" size class. Check that every shape still gives a valid room at small size.
 - Size rule: set cells = roughly 2 to 3 cells per actor, minimum about 7×6. Test with 2, 6, and 12 actors.
 - A fight in a scene with no table or bar (open ground): same rule.
 - `Stage.stand_up` (see above).

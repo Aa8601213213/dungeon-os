@@ -4,7 +4,7 @@ Plan to draw the stage and the combat arena in a 2:1 isometric view. One rendere
 
 ## Status (2026-10-17): built, not committed
 
-All six steps are built. The files `iso-prototype/bands.js` and `iso-prototype/rooms.js` are ported (`stage/web/src/lib/props.ts`, `iso.ts`, `stage/rooms.py`) and can be deleted when the owner agrees. Where the build differs from the plan, the owner agreed in this session:
+All six steps are built. The old prototype files (`bands.js`, `rooms.js`) are ported (`stage/web/src/lib/props.ts`, `iso.ts`, `stage/rooms.py`) and are deleted. Where the build differs from the plan, the owner agreed in this session:
 
 - **Stand and sit points** are not whole cells. Each point is projected through the pose of its prop (`pointOn` in `lib/scene.ts`), so an actor sits on the seat or stands on the table top. The data keeps the cell of the prop and the points in pixels of its picture.
 - **A fight from a scene** is fought in the room of that scene (`stage/arena.py` `_in_room`), with every actor on the cell the server gave it in the scene (`stage/cast.py` places; `Stage.settle` keeps the cell on the actor through a logged `place` event; there is no second copy in the browser). A scene can have a room of any shape (`shape=`, `seed=`, `size=` on `scene set`); the default is still the 14 x 11 room.
@@ -15,7 +15,7 @@ All six steps are built. The files `iso-prototype/bands.js` and `iso-prototype/r
 - **The forest** still has wall blocks (of its look), not trees on the rim.
 - **Mood** is a CSS filter on the canvas. The rain, snow and fog effects of the old picture are gone.
 
-These files were added for the work and are not committed: `isometric-view.md` (this file), `stage/data/prop_poses.json`, `iso-prototype/`, `stage/rooms.py`, `stage/cast.py`, `stage/web/src/lib/{iso,props,scene,propAtlas,roomDraw}.ts`, `stage/web/src/components/SceneCanvas.tsx`, the checks and tests named `*iso*`, `*cast*`, `*scene*`, `*props*`.
+These files were added for the work and are not committed: `isometric-view.md` (this file), `stage/data/prop_poses.json`, `stage/rooms.py`, `stage/cast.py`, `stage/web/src/lib/{iso,props,scene,propAtlas,roomDraw}.ts`, `stage/web/src/components/SceneCanvas.tsx`, the checks and tests named `*iso*`, `*cast*`, `*scene*`, `*props*`.
 
 The text below is the plan as written before the build.
 
@@ -62,7 +62,7 @@ Use one cell size. A floor tile is 32 px in the art. On the screen a cell is a d
   - Top cap: `setTransform(S, S/2, -S, S/2, S*px, S*(py - h))`. Draw the wall texture, then a light overlay `rgba(255,240,220,0.16)`.
   - Face toward +y (draw when cell (x, y+1) is not a wall): `setTransform(S, S/2, 0, S, S*(px - 32), S*(py + 16 - h))`. Darken with `rgba(8,4,16,0.22)`.
   - Face toward +x (draw when cell (x+1, y) is not a wall): `setTransform(S, -S/2, 0, S, S*px, S*(py + 32 - h))`. Darken with `rgba(8,4,16,0.42)`.
-  - Full height is 48. A texture shorter than the height is drawn as two stacked tiles (see `iso-prototype/rooms.js`). A door tile draws on the +x face of a west wall.
+  - Full height is 48. A texture shorter than the height is drawn as two stacked tiles (see `stage/rooms.py`). A door tile draws on the +x face of a west wall.
 - **Wall cut rule.** Cut a wall cell to height 12 if floor lies at (x-1, y), (x, y-1) or (x-1, y-1). Such a wall stands in front of floor and would hide units. Other wall cells keep full height. This one rule works for every room shape.
 - **Wall decor.** Shear the picture along the wall. On the north wall use `setTransform(S, S/2, 0, S, ...)`. On the west wall use `setTransform(S, -S/2, 0, S, ...)`. One cell is 32 px along the wall. A decor item can sit above the floor (a window, a clock). The prototype lifted the window 14, the cabinet 18, the tapestry 6 and the fireplace 0.
 - **Actor facing.** LPC has 4 facings. Map a move `(dx, dy)` with `sx = dx - dy` and `sy = dx + dy`: `sy < 0` is up, else `sx < 0` is left, else `sx > 0` is right, else down. Some turns look a little off. This is accepted.
@@ -121,7 +121,7 @@ The exact word list is `UPRIGHT` in the prop tuner. Copy it into the loader as a
 
 The arena today is always a rectangle (`SIZES`: small 12 x 8, medium 16 x 10; `generate()` in `stage/arena.py`). Replace this with a mask of floor cells.
 
-- **Shapes** (17): rect, long hall, L, T, cross, nave and transept, U, H, octagon, diamond, ellipse, ring, twin rooms, zigzag, dogleg, blob, cave. The code is in `iso-prototype/rooms.js` (`SHAPES`, `genRoom`). Port it to Python.
+- **Shapes** (17): rect, long hall, L, T, cross, nave and transept, U, H, octagon, diamond, ellipse, ring, twin rooms, zigzag, dogleg, blob, cave. The code is in `stage/rooms.py` (`SHAPES`, `genRoom`). Port it to Python.
 - **Size.** Pick a class: small (width 9 to 12, depth 7 to 9), medium (14 to 18 by 9 to 12), large (20 to 26 by 13 to 17). Long hall: 20 to 27 by 6 to 8. Cave: at least 13 by 10.
 - **Orientation.** Apply a random one of 8 transforms (transpose, mirror x, mirror y). The seed decides. Allow a fixed orientation for tests.
 - **Accept** a mask only if its largest connected part has at least `max(40, 0.3 * w * h)` cells. Keep only that part.
@@ -155,7 +155,7 @@ The arena today is always a rectangle (`SIZES`: small 12 x 8, medium 16 x 10; `g
 Each step ends with all tests passing (`tests/run_all.py`, the TS checks in `stage/web/check`, `npm run build`). Use the pattern of `stage/web/check/layout.check.ts` for TS checks and `tests/visual_arena.py` for a picture check.
 
 1. **Data and assets.** Fix the two catalogue rects. Load `prop_poses.json` in Python (`scenes.prop_pose(name)`). Add the atlas and the two routes. Tests: every prop has a pose, rects are valid, the atlas has every prop.
-2. **Renderer library.** `stage/web/src/lib/iso.ts` (projection, picking, depth sort, wall cut rule, offscreen floor layer). `stage/web/src/lib/props.ts` (the band renderer, port of `iso-prototype/bands.js`, with the cache). TS checks: projection round trip over a grid; cut rule on an L room; a band chain on a fake picture has the expected matrices.
+2. **Renderer library.** `stage/web/src/lib/iso.ts` (projection, picking, depth sort, wall cut rule, offscreen floor layer). `stage/web/src/lib/props.ts` (the band renderer, port of the old `bands.js` prototype, with the cache). TS checks: projection round trip over a grid; cut rule on an L room; a band chain on a fake picture has the expected matrices.
 3. **Arena on the new renderer.** Replace the drawing in `ArenaView.tsx`. Keep every rule and control: walk range, aim preview (two taps), hover, reaction countdown, intent labels, health bars, fog (light and dim). Pick with the inverse transform. Check the phone width (the room is wider than 320 px; scale to the container). Keep the generator rectangular in this step.
 4. **Shapes.** Port the shapes and the generator changes to `stage/arena.py`. Add `-` handling in board code. Add `shape=` and the theme odds. Tests: each shape gives a connected room, all starts reachable, same seed same room, the layouts still work, orientation does not change the floor count.
 5. **Scene.** Build the scene room data. Draw the scene with the same renderer. Move stand and sit to cells. Remove the old scene composer and its route. Update `combat-board.md` (Return) and the stage skill.
