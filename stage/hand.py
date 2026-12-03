@@ -168,6 +168,8 @@ def act(campaign_dir: Path, state: dict, a: dict, cid: str, ability_id: str, tar
         items.consume(campaign_dir, cid, ab["name"])
         return lines
     if kind in ("spell_attack", "zone"):
+        if kind == "zone" and aim and not confirm and (why := board.zone_confirm(campaign_dir, state, a, cid, ab, aim)):
+            raise board.NeedsConfirm(why)
         lines = _cast(campaign_dir, state, a, cid, ab, target, aim, rng)
         if ab.get("source") == "item":
             items.consume(campaign_dir, cid, ab["name"])

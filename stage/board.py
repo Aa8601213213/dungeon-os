@@ -731,6 +731,18 @@ def check_aim(a: dict, cid: str, ab: dict, aim) -> None:
         raise BoardError("A wall or a tall prop blocks the line there.")
 
 
+def area_bystanders(a: dict, cid: str, ab: dict, aim) -> list[str]:
+    """The bystanders an area covers: a zone draws them into the fight."""
+    cells = arena.shape_cells(ab["shape"], pos(a, cid), tuple(aim), (a["w"], a["h"]))
+    return [b for b, v in (a.get("bystanders") or {}).items() if (v["x"], v["y"]) in cells]
+
+
+def zone_confirm(campaign_dir: Path, state: dict, a: dict, cid: str, ab: dict, aim) -> str | None:
+    """Why a player should confirm an area ability: it catches a bystander, or someone at peace with the party (one question for all)."""
+    who = area_bystanders(a, cid, ab, aim) + covered_units(campaign_dir, state, a, cid, ab, aim)
+    return " ".join(why for t in who if (why := needs_confirm(state, a, cid, t))) or None
+
+
 def covered_units(campaign_dir: Path, state: dict, a: dict, cid: str, ab: dict, aim) -> list[str]:
     """The creatures an area covers (an ally too). A cone or a line never covers its caster."""
     cells = arena.shape_cells(ab["shape"], pos(a, cid), tuple(aim), (a["w"], a["h"]))
@@ -759,11 +771,9 @@ def use_zone(campaign_dir: Path, state: dict, a: dict, cid: str, ab: dict, aim, 
     if not abilities.available(rec, ab):
         raise BoardError(f"{rec['name']} cannot use {ab['name']} now.")
     check_aim(a, cid, ab, aim)
-    cells = arena.shape_cells(ab["shape"], pos(a, cid), tuple(aim), (a["w"], a["h"]))
     pulled: list[str] = []
-    for b, v in list((a.get("bystanders") or {}).items()):  # a copy: engage takes the bystander out
-        if (v["x"], v["y"]) in cells:
-            pulled += engage(campaign_dir, state, a, cid, b, rng)
+    for b in area_bystanders(a, cid, ab, aim):
+        pulled += engage(campaign_dir, state, a, cid, b, rng)
     targets = covered_units(campaign_dir, state, a, cid, ab, aim)
     spend_ability(campaign_dir, state, cid, ab)
     expr, dtype = ab["damage"][0]

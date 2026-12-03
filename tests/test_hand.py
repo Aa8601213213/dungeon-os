@@ -113,6 +113,16 @@ def test_spells() -> None:
         check("a spell attack needs a target, an area needs an aim", "target" in (raises(lambda: hand.act(c, state, a, "aragorn", "spell:fire-bolt")) or "")
               and "aim" in (raises(lambda: hand.act(c, state, a, "aragorn", "spell:burning-hands")) or ""))
         state["active_encounter"]["resources"]["aragorn"] = {}
+        a["bystanders"] = {"mara-shop": {"x": 3, "y": 3}}
+        try:
+            hand.act(c, state, a, "aragorn", "spell:burning-hands", aim=(5, 3), rng=Fixed(10, 3, 3, 3, 12, 12))
+            asked = None
+        except board.NeedsConfirm as e:
+            asked = str(e)
+        check("an area that catches a bystander asks first, and changes nothing", asked and "bystander" in asked and "mara-shop" in a["bystanders"]
+              and not tracker.turn_used(state, "aragorn")["action"], str(asked))
+        a["bystanders"] = {}
+        state["active_encounter"]["resources"]["aragorn"] = {}
         a["units"]["boss"] = {"x": 3, "y": 3}
         state["active_encounter"]["monsters"]["boss"]["hp"]["current"] = 7  # it survived or fell above: stand it up
         lines = hand.act(c, state, a, "aragorn", "spell:burning-hands", aim=(5, 3), rng=Fixed(10, 3, 3, 3, 12, 12))
