@@ -102,3 +102,18 @@ export function XpBar({ xp }: { xp: PartyChar['xp'] }) {
     </div>
   )
 }
+
+/** A character at 0 HP who has not died: on their turn they roll a death save. */
+export const dying = (c: PartyChar | undefined): boolean => Boolean(c && c.hp.current === 0 && (c.death_saves?.failures ?? 0) < 3)
+
+/** The death saves so far: a skull, three pips for successes and three for failures. */
+export function DeathPips({ saves }: { saves?: PartyChar['death_saves'] }) {
+  const pip = (on: boolean, color: string, key: string) => <span key={key} className="size-2 border border-[var(--border)]" style={{ background: on ? color : 'transparent' }} />
+  return (
+    <span className="flex items-center gap-0.5" role="img" aria-label={`Death saves: ${saves?.successes ?? 0} successes, ${saves?.failures ?? 0} failures`}>
+      <span aria-hidden>☠</span>
+      {[0, 1, 2].map((i) => pip(i < (saves?.successes ?? 0), 'var(--good)', `s${i}`))}
+      {[0, 1, 2].map((i) => pip(i < (saves?.failures ?? 0), 'var(--bad)', `f${i}`))}
+    </span>
+  )
+}

@@ -139,6 +139,24 @@ async def xp_scenario(page: Page, c: Path) -> None:
     check("only the character with enough XP has the badge", [("Level up ready" in b) for b in bars] == [False, True], str(bars))
 
 
+async def death_scenario(page: Page, c: Path) -> None:
+    print("a downed character's turn is a clear death save")
+    sheet = character.load(c, "aragorn")
+    sheet["hp"]["current"] = 0
+    sheet["death_saves"] = {"successes": 1, "failures": 1}
+    character.save(c, "aragorn", sheet)
+    beat.append(c, [{"type": "dm_status", "status": "busy"}])
+    await asyncio.sleep(0.4)
+    beat.append(c, [{"type": "dm_status", "status": "idle"}])
+    await asyncio.sleep(1.5)
+    await page.shot("death-save")
+    bar = await page.eval("document.querySelector('[aria-label=\"Turn order\"]')?.innerText || ''")
+    check("the turn bar says who is dying and labels the slot", "Aragorn is dying" in bar and "Death save" in bar, bar.replace("\n", " | "))
+    check("the slot is not dimmed on their turn", not await page.eval("document.querySelector('[aria-label=\"Turn order\"] li[aria-current=step]').className.includes('opacity-50')"))
+    pips = await page.eval("[...document.querySelectorAll('[aria-label^=\"Death saves\"]')].map(e => e.getAttribute('aria-label'))")
+    check("the slot and the party card show the pips", pips == ["Death saves: 1 successes, 1 failures"] * 2, str(pips))
+
+
 def main() -> int:
     if not CHROME:
         print("skipped: Google Chrome is not installed")
@@ -184,6 +202,7 @@ def main() -> int:
                 await asyncio.sleep(1.2)
                 await scenarios(page, c, arena_id)
                 await xp_scenario(page, c)
+                await death_scenario(page, c)
         asyncio.run(run())
     finally:
         chrome.terminate()

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { DeathPips, dying } from '@/components/Status'
 import { BAND_FILL, type Entrant, type Party } from '@/lib/party'
 
 const TEAM_BORDER = { party: 'border-[var(--good)]', neutral: 'border-[var(--gold)]', hostile: 'border-[var(--bad)]' } as const
@@ -12,11 +13,12 @@ function Slot({ o, party, current, compact }: { o: Entrant; party: Party; curren
   const fill = pc ? Math.round(((pc.hp.current ?? 0) / (pc.hp.max || 1)) * 100) : BAND_FILL[o.health]
   const hurt = pc ? `${pc.hp.current}/${pc.hp.max} HP` : o.health
   const conditions = o.conditions.map((k) => k.name)
+  const death = current && dying(pc) // a downed character's turn is a death save: show it, do not dim it
   return (
     <li
       aria-current={current ? 'step' : undefined}
       title={`${o.name}: ${hurt}${conditions.length ? ` · ${conditions.join(', ')}` : ''}`}
-      className={`flex ${compact ? 'w-12' : 'w-16'} shrink-0 flex-col items-center gap-0.5 border-2 p-1 ${current ? 'border-[var(--gold)] bg-[var(--panel-2)]' : 'border-[var(--border)]'} ${o.health === 'down' ? 'opacity-50' : ''}`}
+      className={`flex ${compact ? 'w-12' : 'w-16'} shrink-0 flex-col items-center gap-0.5 border-2 p-1 ${current ? 'border-[var(--gold)] bg-[var(--panel-2)]' : 'border-[var(--border)]'} ${o.health === 'down' && !death ? 'opacity-50' : ''}`}
     >
       <div className="relative">
         {portraitOk ? (
@@ -35,7 +37,9 @@ function Slot({ o, party, current, compact }: { o: Entrant; party: Party; curren
       <div className="h-1.5 w-full border border-[var(--border)] bg-black" role="img" aria-label={hurt}>
         <div className="h-full" style={{ width: `${fill}%`, background: TEAM_COLOR[o.team] }} />
       </div>
-      {!compact && <span className={`w-full truncate text-center text-[10px] leading-none ${conditions.length ? 'text-[var(--ember)]' : 'text-[var(--dim)]'}`}>
+      {death && <DeathPips saves={pc?.death_saves} />}
+      {death && !compact && <span className="w-full truncate text-center text-[10px] leading-none text-[var(--bad)]">Death save</span>}
+      {!compact && !death && <span className={`w-full truncate text-center text-[10px] leading-none ${conditions.length ? 'text-[var(--ember)]' : 'text-[var(--dim)]'}`}>
         {conditions.length ? conditions.join(', ') : pc ? ' ' : o.health}
       </span>}
     </li>
@@ -57,7 +61,7 @@ export function TurnBar({ party, dmStatus, feed, compact = false }: { party: Par
         <h2 className="pixel-font text-[10px] text-[var(--gold)]">{compact ? `R${combat.round}` : `Round ${combat.round}`}</h2>
         {now && !compact && (
           <p className={`text-sm leading-tight ${yours ? 'text-[var(--gold)]' : 'text-[var(--bad)]'}`}>
-            {yours ? `${now.name}'s turn` : `${now.name} acts`}
+            {yours ? (dying(party.characters.find((c) => c.id === now.id)) ? `${now.name} is dying` : `${now.name}'s turn`) : `${now.name} acts`}
             {!yours && dmStatus === 'busy' ? '…' : ''}
           </p>
         )}
