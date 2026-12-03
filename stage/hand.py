@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from dnd_cli import abilities, actions, character
+from dnd_cli import abilities, actions, character, effects
 from dnd_cli.combat import records, rolls, tracker
 from dnd_cli.api import api_get
 from stage import arena, board, items
@@ -58,6 +58,8 @@ def _target_info(campaign_dir: Path, state: dict, a: dict, cid: str, ab: dict, v
                 entry = ab["entry"] if ab["kind"] == "attack" else {"name": ab["name"], **ab["attack"]}
                 check = board.attack_check(campaign_dir, state, a, cid, entry, foe)
                 bonus = entry["bonus"] if ab["kind"] == "attack" else ab["attack"]["bonus"]
+                if ab["kind"] == "attack":  # worn weapon gear (a +1 sword) adds to the to-hit, as in resolve.attack
+                    bonus += sum(t["value"] for t in effects.weapon(campaign_dir, cid, str(rec.get("ctype", "")), entry["name"])["hit"])
                 chance = max(0.05, min(0.95, (21 - (rec["ac"] + arena.COVER_BONUS[check["cover"]] - bonus)) / 20))
                 item["odds"] = odds(chance)
         except board.BoardError as e:

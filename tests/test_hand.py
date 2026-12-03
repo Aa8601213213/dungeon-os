@@ -15,7 +15,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from dnd_cli import character  # noqa: E402
+from dnd_cli import character, effects  # noqa: E402
 from dnd_cli.combat import encounters, records, tracker  # noqa: E402
 from stage import board, hand, improvise  # noqa: E402
 from tests.test_board import dark, setup  # noqa: E402
@@ -71,6 +71,17 @@ def test_listing() -> None:
         spent = by_id(hand.listing(c, state, a, "aragorn"))
         check("a spent action turns off attacks and Dash, not a bonus action", spent["attack:Longsword"]["why"] == "The action is used." and spent["dash"]["why"]
               and spent["feature:Second Wind"]["why"] is None)
+
+
+def test_odds_with_gear() -> None:
+    print("hand: the odds count a +1 weapon")
+    with tempfile.TemporaryDirectory() as tmp:
+        c, state, a = setup(Path(tmp), at={"goblin#1": (3, 3)})
+        state["active_encounter"]["monsters"]["goblin#1"]["ac"] = 14  # Longsword +5 needs a 9: 60%, even odds
+        odds = lambda: by_id(by_id(hand.listing(c, state, a, "aragorn"))["attack:Longsword"]["targets"])["goblin#1"]["odds"]  # noqa: E731
+        check("without gear the odds are even", odds() == "even odds")
+        effects.add(c, "aragorn", "magic-weapon-1")
+        check("a +1 weapon makes it 65%: good odds", odds() == "good odds")
 
 
 def test_spells() -> None:
@@ -259,7 +270,7 @@ def test_paladin() -> None:
 
 
 if __name__ == "__main__":
-    for t in (test_listing, test_spells, test_actions, test_improvise, test_items, test_paladin):
+    for t in (test_listing, test_odds_with_gear, test_spells, test_actions, test_improvise, test_items, test_paladin):
         t()
     print(f"\n{PASS} passed, {FAIL} failed")
     raise SystemExit(1 if FAIL else 0)
