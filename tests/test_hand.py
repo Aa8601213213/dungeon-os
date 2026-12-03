@@ -19,7 +19,7 @@ from dnd_cli import character, effects  # noqa: E402
 from dnd_cli.combat import encounters, records, tracker  # noqa: E402
 from stage import board, hand, improvise  # noqa: E402
 from tests.test_board import dark, setup  # noqa: E402
-from tests.test_rules import Fixed  # noqa: E402
+from tests.test_rules import Fixed, staged  # noqa: E402
 
 PASS = FAIL = 0
 
@@ -130,6 +130,14 @@ def test_actions() -> None:
         lines = hand.act(c, state, a, "aragorn", "shove", target="goblin#1", rng=Fixed(20, 1))
         check("a won shove pushes the creature 5 ft away and uses the bonus action", board.pos(a, "goblin#1") == (4, 3) and tracker.turn_used(state, "aragorn")["bonus"]
               and any("pushed 5 ft" in ln for ln in lines))
+        state["active_encounter"]["resources"]["aragorn"] = {}
+        a["units"]["goblin#1"] = {"x": 11, "y": 3}  # against the east wall
+        a["units"]["aragorn"] = {"x": 10, "y": 3}
+        feed = staged(c, lambda: hand.act(c, state, a, "aragorn", "shove", target="goblin#1", rng=Fixed(20, 1)))
+        check("a shove with no room to push knocks the creature prone", board.pos(a, "goblin#1") == (11, 3)
+              and any(x["condition"] == "prone" for x in state["active_encounter"]["conditions"]["goblin#1"]))
+        texts = [x["text"] for x in feed if x["type"] == "feed"]
+        check("the feed has one line, with the roll and the outcome", len(texts) == 1 and "against" in texts[0] and "knocked prone" in texts[0], str(feed))
         state["active_encounter"]["resources"]["aragorn"] = {}
         check("a shove at a creature that is not next to you is refused", "ft away" in (raises(lambda: hand.act(c, state, a, "aragorn", "shove", target="goblin#2")) or ""))
     with tempfile.TemporaryDirectory() as tmp:
