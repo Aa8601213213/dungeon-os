@@ -212,6 +212,31 @@ async def routes(c: Path, state: dict) -> None:
     status, r = await api(app, "POST", "/api/action", {"who": "aragorn", "action": "feature:Second Wind"})
     check("a class feature from the card works and is not sent to the DM", status == 200 and not sent and r["lines"])
 
+    # a won Shove with room to push moves the target, and the board keeps it
+    from dnd_cli.combat import records as _records
+    st = tracker.load_state(c)
+    spent = st["active_encounter"]["resources"].get("aragorn")
+    st["active_encounter"]["resources"]["aragorn"] = {}
+    tracker.save_state(c, st)
+    board_now = arena.load(c, arena_id)
+    ax, ay = board.pos(board_now, "aragorn")
+    row = next((dx, dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if all(
+        0 <= ax + k * dx < board_now["w"] and 0 <= ay + k * dy < board_now["h"] and (ax + k * dx, ay + k * dy) not in arena.blocked_cells(board_now)
+        and (ax + k * dx, ay + k * dy) not in board.occupied(c, st, board_now, skip="goblin#1") for k in (1, 2)))
+    board_now["units"]["goblin#1"] = {"x": ax + row[0], "y": ay + row[1]}
+    arena.save(c, arena_id, board_now)
+    real_bonus = _records.skill_bonus
+    _records.skill_bonus = lambda rec, skill: 100 if rec["kind"] == "pc" else -100  # the shover always wins
+    try:
+        status, r = await api(app, "POST", "/api/arena/act", {"who": "aragorn", "ability": "shove", "target": "goblin#1"})
+    finally:
+        _records.skill_bonus = real_bonus
+    moved = board.pos(arena.load(c, arena_id), "goblin#1")
+    check("a won Shove moves the target 5 ft away, and the saved board has it", status == 200 and moved == (ax + 2 * row[0], ay + 2 * row[1]), f"{status} {r} {moved}")
+    st = tracker.load_state(c)
+    st["active_encounter"]["resources"]["aragorn"] = spent  # as the checks below expect
+    tracker.save_state(c, st)
+
     # improvise: the DM hears the words and a suggested ruling
     status, r = await api(app, "POST", "/api/arena/improvise", {"who": "aragorn", "text": "I throw a bottle"})
     check("an improvised action with the action spent is refused", status == 400 and "action is used" in r["error"] and not sent, str(r))
