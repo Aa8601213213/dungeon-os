@@ -64,7 +64,7 @@ function ImproviseBox({ objects, onSend, onCancel }: { objects: { id: string; na
   )
 }
 
-export function Hand({ hand, skin, onSkin, selected, objects, onPick, onTarget, onImprovise, onCancel, status, onEnd }: { status?: PartyChar | null; onEnd?: () => void; hand: HandView; skin: Skin; onSkin: () => void; selected: Ability | null; objects: { id: string; name: string }[]; onPick: (ab: Ability) => void; onTarget: (ab: Ability, target: string, amount?: number) => void; onImprovise: (text: string, object?: string) => void; onCancel: () => void }) {
+export function Hand({ hand, skin, onSkin, selected, objects, onPick, onTarget, onFocus, onImprovise, onCancel, status, onEnd }: { status?: PartyChar | null; onEnd?: () => void; hand: HandView; skin: Skin; onSkin: () => void; selected: Ability | null; objects: { id: string; name: string }[]; onPick: (ab: Ability) => void; onTarget: (ab: Ability, target: string, amount?: number) => void; onFocus?: (id: string | null) => void; onImprovise: (text: string, object?: string) => void; onCancel: () => void }) {
   const [drawer, setDrawer] = useState(false)
   const [amount, setAmount] = useState(1)
   // The hand: class abilities and weapons, up to three pinned items, Items, then Improvise.
@@ -111,7 +111,7 @@ export function Hand({ hand, skin, onSkin, selected, objects, onPick, onTarget, 
           )}
           {selected.targets?.length ? (
             selected.targets.map((t) => (
-              <Button key={t.id} size="sm" variant="outline" disabled={!t.ok} title={t.why ?? undefined} onClick={() => onTarget(selected, t.id, selected.amount === undefined ? undefined : Math.min(amount, selected.amount))} className="text-[10px]">
+              <Button key={t.id} size="sm" variant="outline" disabled={!t.ok} title={t.why ?? undefined} onMouseEnter={() => onFocus?.(t.id)} onMouseLeave={() => onFocus?.(null)} onFocus={() => onFocus?.(t.id)} onBlur={() => onFocus?.(null)} onClick={() => onTarget(selected, t.id, selected.amount === undefined ? undefined : Math.min(amount, selected.amount))} className="text-[10px]">
                 {t.name}{t.dist_ft === undefined ? '' : ` · ${t.dist_ft} ft`}{t.odds ? ` · ${t.odds}` : ''}
               </Button>
             ))

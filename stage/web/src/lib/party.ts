@@ -104,6 +104,19 @@ export interface Party {
   present?: { id: string; name: string }[]
 }
 
+/** `fresh`, but with the HP, death saves and health bands of `before`: what a roll has not shown yet stays hidden, the turn does not. */
+export function holdVitals(fresh: Party | null, before: Party | null): Party | null {
+  if (!fresh || !before || before === fresh) return fresh
+  return {
+    ...fresh,
+    characters: fresh.characters.map((c) => {
+      const b = before.characters.find((x) => x.id === c.id)
+      return b ? { ...c, hp: b.hp, death_saves: b.death_saves } : c
+    }),
+    combat: fresh.combat && { ...fresh.combat, order: fresh.combat.order.map((o) => ({ ...o, health: before.combat?.order.find((x) => x.id === o.id)?.health ?? o.health })) },
+  }
+}
+
 /** The party, read again each time the DM status changes (the DM writes the files during a turn) or after `refresh`. */
 export function useParty(dmStatus: string): { party: Party | null; refresh: () => void } {
   const [bump, setBump] = useState(0)

@@ -5,6 +5,7 @@ import { DiceTray, type TrayRow } from '@/components/DiceTray'
 import { Die, DIE_MS } from '@/components/Die'
 import { damageTone, diceFor, type Tone } from '@/lib/dice'
 import { useDock } from '@/lib/dock'
+import { markPlayed } from '@/lib/rolling'
 import { HOLD_MS, timeScale, usePrefs } from '@/lib/prefs'
 import type { Roll, RollDetail, RollEntry } from '@/lib/stage'
 
@@ -113,8 +114,13 @@ export function DiceOverlay({ rolls }: { rolls: Roll[] }) {
     const fresh = rolls.filter((r) => r.seq > seen.current)
     if (!fresh.length) return
     seen.current = fresh[fresh.length - 1].seq
-    if (!off) setQueue((q) => [...q, ...fresh]) // Off: no window; the story log still has the roll
+    if (off) markPlayed(seen.current) // Off: no window; the story log still has the roll
+    else setQueue((q) => [...q, ...fresh])
   }, [rolls, off])
+  // Nothing left to play: the board may show what the rolls did.
+  useEffect(() => {
+    if (!queue.length) markPlayed(seen.current)
+  }, [queue])
 
   // Stable: every state snapshot renders this again, and a new function would restart the hold timer.
   const next = useCallback(() => setQueue((q) => q.slice(1)), [])

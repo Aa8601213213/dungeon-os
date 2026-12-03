@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/8bit/button'
 import { Hand } from '@/components/Hand'
@@ -6,6 +6,7 @@ import { CombatStatus } from '@/components/Status'
 import { WalkPad } from '@/components/WalkPad'
 import type { Ability, ArenaUnit, ArenaView as View, Cell, Preview } from '@/lib/arena'
 import { useHand, useSkin } from '@/lib/hand'
+import { useHeld, useRolling } from '@/lib/rolling'
 import { buildBase, byDepth, diamond, facing, frameAt, geometry, groundCentre, pick as pickCell, roomCentre, S, unitDepth, type Base, type Facing, type Geometry, type Style } from '@/lib/iso'
 import { type PropsInfo, usePropsInfo } from '@/lib/propAtlas'
 import { setDock } from '@/lib/dock'
@@ -137,6 +138,7 @@ function draw(
   g: Geometry,
   base: Base,
   hover: Cell | null,
+  focus: Cell | null,
   image: ImageLoader,
   aim: Preview | null,
   props: PropsInfo | undefined,
@@ -154,6 +156,7 @@ function draw(
   const current = view.units.find((u) => u.id === view.current)
   if (current) diamond(ctx, g, current.x, current.y, undefined, '#c9a96e', 2)
   if (hover) diamond(ctx, g, hover[0], hover[1], undefined, '#fff', 1)
+  if (focus) diamond(ctx, g, focus[0], focus[1], 'rgba(255, 210, 74, 0.25)', '#ffd24a', 3) // the target the player points at in the list
   ctx.setTransform(S, 0, 0, S, 0, 0)
   ctx.fillStyle = '#7fb2d6'
   for (const item of view.items) {
@@ -226,7 +229,16 @@ function walkAt(w: Walk, now: number): { at: Cell; done: boolean } {
 export function ArenaView({ state, arenaId, actingAs, mine, status, onEnd }: { state: StageState; arenaId: string; actingAs: string | null; mine: string[]; status?: PartyChar | null; onEnd?: () => void }) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const view = useJson<View>(`/api/arena/${encodeURIComponent(arenaId)}`, state.versions?.[`arena:${arenaId}`] ?? 0)
+  const fresh = useJson<View>(`/api/arena/${encodeURIComponent(arenaId)}`, state.versions?.[`arena:${arenaId}`] ?? 0)
+  // The roll window shows the dice first: HP and who is down stay as they were until it closes.
+  const before = useHeld(fresh, useRolling(state.rolls))
+  const view = useMemo(
+    () =>
+      fresh && before && before !== fresh
+        ? { ...fresh, units: fresh.units.map((u) => { const b = before.units.find((x) => x.id === u.id); return b ? { ...u, hp: b.hp, health: b.health, down: b.down } : u }) }
+        : fresh,
+    [fresh, before],
+  )
   const g = geometry(view?.w ?? 16, view?.h ?? 10)
   const fit = useFitScale(box, g.width, g.height)
   const scale = Math.max(fit, MIN_SCALE) // a small screen scrolls the board a little rather than shrinking it to nothing
@@ -240,6 +252,7 @@ export function ArenaView({ state, arenaId, actingAs, mine, status, onEnd }: { s
   const base = useRef<{ sig: string; base: Base } | null>(null)
   const seen = useRef(new Map<string, Seen>())
   const [hover, setHover] = useState<[number, number] | null>(null)
+  const [focusId, setFocusId] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const busy = useRef(false)
   const canWalk = Boolean(view && actingAs && view.current === actingAs && !view.pending)
@@ -252,6 +265,8 @@ export function ArenaView({ state, arenaId, actingAs, mine, status, onEnd }: { s
   // The ability is read from the fresh hand, so its targets and reasons never go stale.
   const selected: Ability | null = hand?.abilities.find((ab) => ab.id === picked && !ab.why) ?? null
   const aimed = selected?.needs === 'aim' ? selected : null
+  const focusUnit = selected?.needs === 'target' ? view?.units.find((u) => u.id === focusId) : undefined
+  const focus: Cell | null = focusUnit ? [focusUnit.x, focusUnit.y] : null
   const aimedId = aimed?.id ?? null
 
   // Units walk cell by cell: a new position starts a walk along the cells the server says it crossed (else straight there).
@@ -281,7 +296,7 @@ export function ArenaView({ state, arenaId, actingAs, mine, status, onEnd }: { s
       }
       const shown = moving.size ? { ...view, units: view.units.map((u) => (moving.has(u.id) ? { ...u, x: moving.get(u.id)![0], y: moving.get(u.id)![1] } : u)) } : view
       base.current = baseFor(base.current, view, g, image, props, atlas)
-      draw(ctx, shown, g, base.current.base, hover, image, aimed ? aim : null, props, atlas, seen.current)
+      draw(ctx, shown, g, base.current.base, hover, focus, image, aimed ? aim : null, props, atlas, seen.current)
       // The camera follows the creature whose turn it is while it walks.
       const follow = view.current ? moving.get(view.current) : undefined
       const el = box.current
@@ -293,7 +308,7 @@ export function ArenaView({ state, arenaId, actingAs, mine, status, onEnd }: { s
     }
     paint(performance.now())
     return () => cancelAnimationFrame(frame.current)
-  }, [view, hover, image, tick, aim, aimed, props, atlas, scale]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [view, hover, focus, image, tick, aim, aimed, props, atlas, scale]) // eslint-disable-line react-hooks/exhaustive-deps
   // The board may be bigger than the screen: bring the creature whose turn it is into the middle.
   const turnKey = `${view?.id}:${view?.current}:${view?.round}`
   useEffect(() => {
@@ -450,7 +465,7 @@ export function ArenaView({ state, arenaId, actingAs, mine, status, onEnd }: { s
       <div className="relative h-[15rem] shrink-0 overflow-hidden border-t-2 border-[var(--border)]">
         <div className="flex h-full flex-col [&>*]:h-full [&>*]:max-h-full">
           {hand && canWalk ? (
-            <Hand key={hand.who} hand={hand} skin={skin} onSkin={flipSkin} status={status} onEnd={onEnd} selected={selected} onPick={pick} objects={view.props.filter((p) => p.kind !== 'item' && !isBlock(p.kind)).map((p) => ({ id: p.id, name: p.kind.replace(/_/g, ' ') }))} onTarget={act} onImprovise={improvise} onCancel={() => setPicked(null)} />
+            <Hand key={hand.who} hand={hand} skin={skin} onSkin={flipSkin} status={status} onEnd={onEnd} selected={selected} onPick={pick} objects={view.props.filter((p) => p.kind !== 'item' && !isBlock(p.kind)).map((p) => ({ id: p.id, name: p.kind.replace(/_/g, ' ') }))} onTarget={act} onFocus={setFocusId} onImprovise={improvise} onCancel={() => setPicked(null)} />
           ) : (
             <div className="flex flex-col gap-2 overflow-y-auto bg-black/85 p-2 text-xs">
               {status && <CombatStatus c={status} />}

@@ -1,0 +1,162 @@
+"""What a fight shows around a roll, in a real browser: HP waits for the roll window, a target in the list is ringed on the board.
+
+Run from the repo root:  .venv/bin/python tests/visual_fight_feedback.py [screenshot-dir]
+Needs Google Chrome and a built web UI (`npm run build` in stage/web). It skips (exit 0) without them.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(Path(__file__).parent))
+
+import uvicorn  # noqa: E402
+import websockets  # noqa: E402
+
+from dnd_cli import character  # noqa: E402
+from dnd_cli.combat import resolve, tracker  # noqa: E402
+from stage import arena, beat, board  # noqa: E402
+from stage.server import create_app  # noqa: E402
+from test_rules import Fixed, campaign, fight  # noqa: E402
+from visual_roll_window import Page, check, free_port  # noqa: E402
+import visual_roll_window as base  # noqa: E402
+
+MAC_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+CHROME = shutil.which("google-chrome") or (MAC_CHROME if Path(MAC_CHROME).exists() else None)
+CANVAS = "document.querySelector('canvas[aria-label^=\"The board\"]')"
+# The ring colour of a pointed-at target (#ffd24a) as pixels on the board.
+RING = f"(() => {{ const c = {CANVAS}; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] === 255 && d[i + 1] === 210 && d[i + 2] === 74) n++; return n }})()"
+
+
+async def move_to(page: Page, selector: str) -> None:
+    r = await page.eval(f"(() => {{ const r = {selector}.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] }})()")
+    await page.call("Input.dispatchMouseEvent", type="mouseMoved", x=r[0], y=r[1])
+
+
+async def rolling(page: Page) -> bool:
+    """The roll window of a fight sits in the strip under the board."""
+    return bool(await page.eval("Boolean(document.querySelector('.dice-pop'))"))
+
+
+async def hp_of(page: Page, who: str) -> str:
+    return await page.eval(f"(document.querySelector('[aria-label=\"Turn order\"] li[title^=\"{who}:\"]')?.title || '').split(': ')[1]?.split(' HP')[0] || ''")
+
+
+async def scenarios(page: Page, c: Path, arena_id: str) -> None:
+    beat.append(c, [{"type": "arena", "arena": arena_id}, {"type": "dm_status", "status": "idle"}])
+    await asyncio.sleep(2.5)
+    state = tracker.load_state(c)
+    a = arena.load(c, arena_id)
+    ax, ay = board.pos(a, "aragorn")
+    free = next(cell for cell in ((ax + 1, ay), (ax + 1, ay + 1), (ax, ay + 1), (ax - 1, ay), (ax, ay - 1)) if cell not in arena.blocked_cells(a)
+                and cell not in board.occupied(c, state, a))
+    a["units"]["goblin#1"] = {"x": free[0], "y": free[1]}
+    arena.save(c, arena_id, a)
+    beat.append(c, [{"type": "arena_updated", "arena": arena_id}])
+    await asyncio.sleep(1)
+
+    print("a target in the list is ringed on the board")
+    check("the Longsword card is clicked", await base.click_card(page, "Longsword"))
+    await asyncio.sleep(0.6)
+    before = await page.eval(RING)
+    await move_to(page, "[...document.querySelectorAll('[aria-label^=\"Targets for\"] button')].find(b => b.textContent.includes('· 5 ft') && !b.disabled)")
+    await asyncio.sleep(0.5)
+    await page.shot("target-ringed")
+    check("no ring before the pointer is on a target", before == 0, str(before))
+    check("the ring shows when the pointer is on the goblin next to Aragorn", await page.eval(RING) > 20, str(await page.eval(RING)))
+    await page.call("Input.dispatchMouseEvent", type="mouseMoved", x=5, y=5)
+    await asyncio.sleep(0.5)
+    check("and goes when it leaves", await page.eval(RING) == 0)
+    await page.eval("[...document.querySelectorAll('[aria-label^=\"Targets for\"] button')].find(b => b.textContent.trim() === 'Cancel')?.click()")
+
+    print("HP waits for the roll window")
+    before = await hp_of(page, "Aragorn")
+    state = tracker.load_state(c)
+    os.environ["DUNGEON_STAGE_LOG"] = str(beat.log_path(c))  # the server clears it after its own board calls
+    resolve.attack(c, state, "goblin#1", "scimitar", "aragorn", rng=Fixed(20, 3, 4), cost=None, catch_up=False, secret=False)
+    tracker.save_state(c, state)
+    after = f"{character.load(c, 'aragorn')['hp']['current']}/{character.load(c, 'aragorn')['hp']['max']}"
+    beat.append(c, [{"type": "dm_status", "status": "busy"}])
+    await asyncio.sleep(0.4)
+    beat.append(c, [{"type": "dm_status", "status": "idle"}, {"type": "arena_updated", "arena": arena_id}])
+    await asyncio.sleep(1.2)
+    await page.shot("hp-held")
+    check("the sheet lost HP", after != before, f"{before} -> {after}")
+    check("the roll window is open", await rolling(page))
+    check("the turn bar still shows the HP from before the roll", await hp_of(page, "Aragorn") == before, f"{await hp_of(page, 'Aragorn')} vs {before}")
+    for _ in range(40):
+        if not await rolling(page):
+            break
+        await asyncio.sleep(0.5)
+    await asyncio.sleep(0.5)
+    await page.shot("hp-shown")
+    check("when the window closes the bar shows the new HP", await hp_of(page, "Aragorn") == after, f"{await hp_of(page, 'Aragorn')} vs {after}")
+
+
+def main() -> int:
+    if not CHROME:
+        print("skipped: Google Chrome is not installed")
+        return 0
+    if not (REPO / "stage" / "web" / "dist" / "index.html").exists():
+        print("skipped: build the web UI first (npm run build in stage/web)")
+        return 0
+    tmp = Path(tempfile.mkdtemp(prefix="visual-feedback-"))
+    c = campaign(tmp)
+    state = fight(c)
+    tracker.save_state(c, state)
+    board.start(c, state, ["layout=open", "seed=3"], {})
+    tracker.save_state(c, state)
+    arena_id = state["active_encounter"]["arena"]
+    port, debug = free_port(), free_port()
+    app = create_app(campaign_dir=c, dm_command=["sleep", "3600"])
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    threading.Thread(target=server.run, daemon=True).start()
+    chrome = subprocess.Popen(
+        [CHROME, "--headless=new", f"--remote-debugging-port={debug}", "--no-sandbox", "--window-size=1500,950", "--hide-scrollbars",
+         f"--user-data-dir={tmp / 'chrome'}", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        time.sleep(1.5)
+        tabs = None
+        for _ in range(50):
+            try:
+                tabs = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{debug}/json").read())
+                break
+            except OSError:
+                time.sleep(0.2)
+        tab = next(t for t in tabs if t["type"] == "page")
+
+        async def run() -> None:
+            async with websockets.connect(tab["webSocketDebuggerUrl"], max_size=None) as ws:
+                page = Page(ws)
+                await page.call("Page.enable")
+                await page.call("Emulation.setDeviceMetricsOverride", width=1500, height=950, deviceScaleFactor=1, mobile=False)
+                await page.call("Page.navigate", url=f"http://127.0.0.1:{port}/")
+                await asyncio.sleep(2.5)
+                await page.click("Play here")
+                await asyncio.sleep(1)
+                await page.click("Play all free")
+                await asyncio.sleep(1.2)
+                await scenarios(page, c, arena_id)
+        asyncio.run(run())
+    finally:
+        chrome.terminate()
+        server.should_exit = True
+        shutil.rmtree(tmp, ignore_errors=True)
+    print(f"\n{base.PASS} passed, {base.FAIL} failed")
+    return 1 if base.FAIL else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
