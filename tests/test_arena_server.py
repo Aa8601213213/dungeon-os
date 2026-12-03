@@ -7,6 +7,8 @@ Plain asserts so no test runner is needed.
 
 from __future__ import annotations
 
+import io
+import contextlib
 import asyncio
 import json
 import sys
@@ -141,6 +143,16 @@ async def routes(c: Path, state: dict) -> None:
     status, r = await api(app, "GET", "/api/arena/hand?who=aragorn", device=OTHER)
     check("only the player of the character gets the hand", status == 403)
     check("an unknown character has no hand", (await api(app, "GET", "/api/arena/hand?who=nobody"))[0] == 404)
+    from stage import hand as hand_mod
+    real = hand_mod.listing
+    hand_mod.listing = lambda *args, **kw: {}["broken"]  # a bug in the hand: the card must say so, not go blank
+    try:
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            status, r = await api(app, "GET", "/api/arena/hand?who=aragorn")
+    finally:
+        hand_mod.listing = real
+    check("a bug in the hand answers 500 with words, and is logged", status == 500 and "KeyError" in r["error"] and "KeyError" in err.getvalue(), str(r))
     status, r = await api(app, "POST", "/api/arena/act", {"who": "aragorn", "ability": "dash"})
     check("an ability of the hand is done from the stage", status == 200 and tracker.has_condition(tracker.load_state(c), "aragorn", "dashing") and r["lines"])
     status, r = await api(app, "POST", "/api/arena/act", {"who": "aragorn", "ability": "dash"})

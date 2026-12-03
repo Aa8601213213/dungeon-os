@@ -29,22 +29,26 @@ export function useSkin(): [Skin, () => void] {
   return [skin, flip]
 }
 
-/** The hand of a character, fetched again each time the board changes. */
-export function useHand(who: string | null, version: number | string): HandView | null {
-  const [hand, setHand] = useState<{ key: string; value: HandView | null }>()
+/** The hand of a character, fetched again each time the board changes. A failure comes back as `error`, so the card never fails silently. */
+export function useHand(who: string | null, version: number | string): { hand: HandView | null; error: string | null } {
+  const [got, setGot] = useState<{ key: string; hand: HandView | null; error: string | null }>()
   const key = `${who}:${version}`
   useEffect(() => {
     if (!who) return
     let live = true
     fetch(`/api/arena/hand?who=${encodeURIComponent(who)}`, { headers: deviceHeaders() })
-      .then((r) => (r.ok ? r.json() : null))
-      .catch(() => null)
-      .then((value) => live && setHand({ key, value }))
+      .then(async (r) => {
+        if (r.ok) return { hand: (await r.json()) as HandView, error: null }
+        const body = (await r.json().catch(() => null)) as { error?: string } | null
+        return { hand: null, error: body?.error ?? `The server answered ${r.status}.` }
+      })
+      .catch(() => ({ hand: null, error: 'The server did not answer.' }))
+      .then((value) => live && setGot({ key, ...value }))
     return () => {
       live = false
     }
   }, [who, key])
-  return who && hand?.key === key ? hand.value : null
+  return who && got?.key === key ? got : { hand: null, error: null }
 }
 
 const PINS = 3

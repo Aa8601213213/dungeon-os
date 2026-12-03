@@ -244,7 +244,7 @@ export function ArenaView({ state, arenaId, actingAs, mine, status, onEnd }: { s
   const busy = useRef(false)
   const canWalk = Boolean(view && actingAs && view.current === actingAs && !view.pending)
   const version = state.versions?.[`arena:${arenaId}`] ?? 0
-  const hand = useHand(canWalk ? actingAs : null, version)
+  const { hand, error: handError } = useHand(canWalk ? actingAs : null, version)
   const [skin, flipSkin] = useSkin()
   const [picked, setPicked] = useState<string | null>(null)
   const [ask, setAsk] = useState<{ path: string; body: Record<string, unknown>; why: string } | null>(null)
@@ -454,7 +454,11 @@ export function ArenaView({ state, arenaId, actingAs, mine, status, onEnd }: { s
           ) : (
             <div className="flex flex-col gap-2 overflow-y-auto bg-black/85 p-2 text-xs">
               {status && <CombatStatus c={status} />}
-              <p className="text-sm text-[var(--dim)]">{view.current ? `${name(view.current)} acts…` : 'Waiting…'}</p>
+              {canWalk && handError ? (
+                <p className="text-sm text-[var(--bad)]">Your actions did not load. {handError} Type what you do to the DM.</p>
+              ) : (
+                <p className="text-sm text-[var(--dim)]">{view.current ? `${name(view.current)} acts…` : 'Waiting…'}</p>
+              )}
             </div>
           )}
         </div>
