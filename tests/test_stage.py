@@ -1688,6 +1688,14 @@ def test_player_actions() -> None:
         check("a ranger has no class resource at level 3; a fighter has", legolas["resources"] == [] and
               [r["name"] for r in next(x for x in view["characters"] if x["id"] == "aragorn")["resources"]] == ["Second Wind", "Action Surge"])
         check("the effect presets come with the view", {e["id"] for e in view["effects"]} >= {"guidance", "bless", "advantage"})
+        sheet = json.loads((c / "characters" / "legolas.json").read_text())
+        sheet["level"], sheet["experience_points"] = 3, 1000
+        (c / "characters" / "legolas.json").write_text(json.dumps(sheet))
+        xp = next(x for x in party.view(c)["characters"] if x["id"] == "legolas")["xp"]
+        check("the view has the XP, this level's start, the next one's and a level-up flag", xp == {"points": 1000, "floor": 900, "next": 2700, "ready": False})
+        sheet["experience_points"] = 2700
+        (c / "characters" / "legolas.json").write_text(json.dumps(sheet))
+        check("enough XP for the next level sets the flag", next(x for x in party.view(c)["characters"] if x["id"] == "legolas")["xp"]["ready"])
 
         st = tracker.load_state(c)
         st["active_encounter"] = {"type": "combat", "round": 2, "participants": ["aragorn", "goblin#1", "legolas"], "current_turn": "aragorn",

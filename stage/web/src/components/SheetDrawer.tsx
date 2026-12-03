@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { SlotPips } from '@/components/Status'
+import { SlotPips, XpBar } from '@/components/Status'
 import { type Item, type Party, type PartyChar, ROMAN, signed } from '@/lib/party'
 import { titleCase, useJson } from '@/lib/stage'
 
@@ -91,6 +91,7 @@ function SheetTab({ c }: { c: PartyChar }) {
         {c.race} {c.class} · level {c.level}
         {c.background ? ` · ${c.background}` : ''}
       </p>
+      <XpBar xp={c.xp} />
       <div className="flex flex-wrap gap-2">
         <Stat label="Armor" value={c.armor_class} />
         <Stat label="HP" value={`${c.hp.current}/${c.hp.max}`} />

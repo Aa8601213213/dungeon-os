@@ -27,6 +27,8 @@ export interface PartyChar {
   race: string
   class: string
   level: number
+  /** XP, where this level starts and the next one starts (null at the top), and whether a level up is waiting. */
+  xp: { points: number; floor: number; next: number | null; ready: boolean }
   background?: string
   hp: { current?: number; max?: number; temp?: number }
   /** Points the player can spend to roll a failed check or save again. */

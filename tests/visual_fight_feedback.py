@@ -123,6 +123,22 @@ async def scenarios(page: Page, c: Path, arena_id: str) -> None:
     check("when the window closes the bar shows the new HP", await hp_of(page, "Aragorn") == after, f"{await hp_of(page, 'Aragorn')} vs {after}")
 
 
+async def xp_scenario(page: Page, c: Path) -> None:
+    print("XP and progress to the next level")
+    for who, xp in (("aragorn", 1000), ("legolas", 2700)):  # both are level 3: the next level starts at 2700
+        sheet = character.load(c, who)
+        sheet["experience_points"] = xp
+        character.save(c, who, sheet)
+    beat.append(c, [{"type": "dm_status", "status": "busy"}])
+    await asyncio.sleep(0.4)
+    beat.append(c, [{"type": "dm_status", "status": "idle"}])
+    await asyncio.sleep(1.5)
+    await page.shot("xp")
+    bars = await page.eval("[...document.querySelectorAll('[aria-label=Experience]')].map(e => e.innerText.replace(/\\s+/g, ' '))")
+    check("each party card shows XP over the next level", any("XP 1000/2700" in b for b in bars) and any("XP 2700/2700" in b for b in bars), str(bars))
+    check("only the character with enough XP has the badge", [("Level up ready" in b) for b in bars] == [False, True], str(bars))
+
+
 def main() -> int:
     if not CHROME:
         print("skipped: Google Chrome is not installed")
@@ -167,6 +183,7 @@ def main() -> int:
                 await page.click("Play all free")
                 await asyncio.sleep(1.2)
                 await scenarios(page, c, arena_id)
+                await xp_scenario(page, c)
         asyncio.run(run())
     finally:
         chrome.terminate()

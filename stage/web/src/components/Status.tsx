@@ -1,3 +1,4 @@
+import { Progress } from '@/components/ui/8bit/progress'
 import { type PartyChar, ROMAN } from '@/lib/party'
 
 export const TURN_KINDS = [
@@ -86,6 +87,18 @@ export function CombatStatus({ c }: { c: PartyChar }) {
           </span>
         ))}
       </div>
+    </div>
+  )
+}
+
+/** XP toward the next level, thin, under the HP bar; a badge when a level up is waiting. */
+export function XpBar({ xp }: { xp: PartyChar['xp'] }) {
+  const span = xp.next === null ? 0 : xp.next - xp.floor
+  return (
+    <div className="mt-1 flex items-center gap-2" aria-label="Experience">
+      <Progress value={span ? Math.max(0, Math.min(100, ((xp.points - xp.floor) / span) * 100)) : 100} variant="retro" className="h-1.5 flex-1" progressBg="bg-[var(--gold)]" />
+      <span className="text-xs tabular-nums text-[var(--dim)]">XP {xp.points}{xp.next === null ? '' : `/${xp.next}`}</span>
+      {xp.ready && <span className="pixel-font bg-[var(--gold)] px-1 text-[8px] text-[var(--ink)]">Level up ready</span>}
     </div>
   )
 }

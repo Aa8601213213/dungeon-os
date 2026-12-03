@@ -1,7 +1,7 @@
 import { memo, useState } from 'react'
 
 import { Hand } from '@/components/Hand'
-import { SlotPips, TURN_KINDS, TurnShape } from '@/components/Status'
+import { SlotPips, TURN_KINDS, TurnShape, XpBar } from '@/components/Status'
 import { Progress } from '@/components/ui/8bit/progress'
 import type { Ability, HandView } from '@/lib/arena'
 import { useSkin } from '@/lib/hand'
@@ -182,6 +182,7 @@ export function Card({ c, party, active, canAct, refresh, onSheet, seat, mineIds
               {c.hp.temp ? ` +${c.hp.temp}` : ''}
             </span>
           </div>
+          <XpBar xp={c.xp} />
         </div>
       </div>
 

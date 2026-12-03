@@ -25,6 +25,14 @@ def _skills(sheet: dict, mods: dict, prof: int) -> list[dict]:
     return out
 
 
+def _xp(sheet: dict) -> dict:
+    """XP, where this level starts, where the next one starts (None at the top), and whether a level up is waiting."""
+    points, level = sheet.get("experience_points", 0), sheet.get("level") or 1
+    table = records.XP_LEVELS
+    return {"points": points, "floor": table[min(level, len(table)) - 1], "next": table[level] if level < len(table) else None,
+            "ready": records.level_for_xp(points) > level}
+
+
 def _character(campaign_dir: Path, cid: str, sheet: dict, st: dict, present: list[dict], sheets: dict[str, dict]) -> dict:
     scores = sheet.get("ability_scores", {})
     mods = dice.mods(scores)
@@ -40,6 +48,7 @@ def _character(campaign_dir: Path, cid: str, sheet: dict, st: dict, present: lis
         "race": sheet.get("race"),
         "class": sheet.get("class"),
         "level": sheet.get("level"),
+        "xp": _xp(sheet),
         "background": sheet.get("background"),
         "hp": sheet.get("hp", {}),
         "inspiration": sheet.get("inspiration", 0),
