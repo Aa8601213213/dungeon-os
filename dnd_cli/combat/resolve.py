@@ -90,7 +90,7 @@ def attack(campaign_dir: Path, state: dict, attacker: str, weapon: str, target: 
     shown_ac = {"label": "Armor Class", "value": t_rec["ac"]} if t_rec["kind"] == "pc" else None
 
     def detail(dmg=None) -> dict:
-        return roll_detail("attack", act["name"], f"Attack Roll · {a_rec['name']} → {t_rec['name']}", [entry], shown_ac, dmg)
+        return roll_detail("attack", act["name"], f"Attack Roll · {a_rec['name']} → {t_rec['name']}", [entry], shown_ac, dmg) | {"attacker": attacker, "defender": target}
 
     head = (f"{attacker} {act['name']} → {target}: {kept}{dice.signed(act['bonus'] + bonus - cover)} = {to_hit}"
             f"{fx_note(r)} vs AC {t_rec['ac']}")

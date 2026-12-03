@@ -5,7 +5,7 @@ import { DiceTray, type TrayRow } from '@/components/DiceTray'
 import { Die, DIE_MS } from '@/components/Die'
 import { damageTone, diceFor, type Tone } from '@/lib/dice'
 import { useDock } from '@/lib/dock'
-import { markPlayed } from '@/lib/rolling'
+import { markPlayed, rollDone } from '@/lib/rolling'
 import { HOLD_MS, timeScale, usePrefs } from '@/lib/prefs'
 import type { Roll, RollDetail, RollEntry } from '@/lib/stage'
 
@@ -114,11 +114,17 @@ export function DiceOverlay({ rolls }: { rolls: Roll[] }) {
     const fresh = rolls.filter((r) => r.seq > seen.current)
     if (!fresh.length) return
     seen.current = fresh[fresh.length - 1].seq
-    if (off) markPlayed(seen.current) // Off: no window; the story log still has the roll
-    else setQueue((q) => [...q, ...fresh])
+    if (off) {
+      // Off: no window; the story log still has the roll
+      markPlayed(seen.current)
+      fresh.forEach(rollDone)
+    } else setQueue((q) => [...q, ...fresh])
   }, [rolls, off])
-  // Nothing left to play: the board may show what the rolls did.
+  // A roll leaves the head of the queue when its window closes. With nothing left to play, the board may show what the rolls did.
+  const head = useRef<Roll>(undefined)
   useEffect(() => {
+    if (head.current && head.current !== queue[0]) rollDone(head.current)
+    head.current = queue[0]
     if (!queue.length) markPlayed(seen.current)
   }, [queue])
 

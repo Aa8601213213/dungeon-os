@@ -148,6 +148,8 @@ def test_combat(c: Path) -> None:
     check("a secret miss on a hero shows a line", [e["type"] for e in ev] == ["feed"] and "misses" in ev[0]["text"])
     ev = staged(c, lambda: resolve.attack(c, state, "aragorn", "longsword", "goblin#2", rng=Fixed(2), secret=True, cost=None, catch_up=False))
     check("a secret attack on a creature stays hidden", ev == [])
+    ev = staged(c, lambda: resolve.attack(c, state, "aragorn", "longsword", "goblin#2", rng=Fixed(2), cost=None, catch_up=False))
+    check("an attack roll names who swung at whom, for the board", ev[0]["detail"]["attacker"] == "aragorn" and ev[0]["detail"]["defender"] == "goblin#2")
     from dnd_cli.commands import character_cmd
 
     ev = staged(c, lambda: character_cmd.execute_apply_damage(str(c), "aragorn", 2))

@@ -6,7 +6,7 @@ import { CombatStatus } from '@/components/Status'
 import { WalkPad } from '@/components/WalkPad'
 import type { Ability, ArenaUnit, ArenaView as View, Cell, Preview } from '@/lib/arena'
 import { useHand, useSkin } from '@/lib/hand'
-import { useHeld, useRolling } from '@/lib/rolling'
+import { onRollDone, useHeld, useRolling } from '@/lib/rolling'
 import { buildBase, byDepth, diamond, facing, frameAt, geometry, groundCentre, pick as pickCell, roomCentre, S, unitDepth, type Base, type Facing, type Geometry, type Style } from '@/lib/iso'
 import { type PropsInfo, usePropsInfo } from '@/lib/propAtlas'
 import { setDock } from '@/lib/dock'
@@ -209,6 +209,48 @@ const STEP_MS = 190 // a straight step; a diagonal one takes 1.4 times as long, 
 const stepMs = (a: Cell, b: Cell) => (a[0] !== b[0] && a[1] !== b[1] ? STEP_MS * 1.4 : STEP_MS)
 
 /** Where a walking creature is at `now` (fractions of a cell), and whether it has arrived. */
+/** The blow of an attack, played when its roll window closes: the attacker lunges, the target flashes, the damage (or "Miss") floats up. */
+interface Blow {
+  from: string
+  to: string
+  text: string
+  miss: boolean
+  t0: number
+}
+const LUNGE_MS = 250
+const BLOW_MS = 1000
+
+/** The attacker, leaning toward the target for a moment. */
+function lunge(blow: Blow, view: View, now: number): { id: string; at: Cell } | null {
+  const t = (now - blow.t0) / LUNGE_MS
+  const a = view.units.find((u) => u.id === blow.from)
+  const b = view.units.find((u) => u.id === blow.to)
+  if (!a || !b || t >= 1 || reducedMotion()) return null
+  const k = 0.4 * Math.sin(Math.PI * t)
+  return { id: a.id, at: [a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k] }
+}
+
+/** The flash on the target and the number that rises from it. Drawn over the board. */
+function drawBlow(ctx: CanvasRenderingContext2D, g: Geometry, view: View, blow: Blow, now: number) {
+  const t = now - blow.t0
+  const u = view.units.find((x) => x.id === blow.to)
+  if (!u || t < LUNGE_MS / 2) return
+  const age = (t - LUNGE_MS / 2) / (BLOW_MS - LUNGE_MS / 2)
+  if (!blow.miss && age < 0.35) diamond(ctx, g, u.x, u.y, `rgba(229, 83, 79, ${0.55 * (1 - age / 0.35)})`)
+  const [cx, cy] = groundCentre(g, u.x, u.y)
+  ctx.setTransform(S, 0, 0, S, 0, 0)
+  ctx.globalAlpha = Math.min(1, 2 * (1 - age))
+  ctx.font = 'bold 14px sans-serif'
+  ctx.textAlign = 'center'
+  ctx.lineWidth = 3
+  ctx.strokeStyle = '#000'
+  const y = cy - 40 - 22 * age
+  ctx.strokeText(blow.text, cx, y)
+  ctx.fillStyle = blow.miss ? '#d8d8d8' : '#ff6b5e'
+  ctx.fillText(blow.text, cx, y)
+  ctx.globalAlpha = 1
+}
+
 function walkAt(w: Walk, now: number): { at: Cell; done: boolean } {
   let t = now - w.t0
   for (let i = 0; i + 1 < w.path.length; i++) {
@@ -245,6 +287,8 @@ export function ArenaView({ state, arenaId, actingAs, mine, status, onEnd }: { s
   const prefs = usePrefs()
   const walks = useRef(new Map<string, Walk>())
   const placed = useRef(new Map<string, Cell>())
+  const blows = useRef<Blow[]>([])
+  const [blowTick, setBlowTick] = useState(0)
   const frame = useRef(0)
   const [image, tick] = useImages()
   const props = usePropsInfo()
@@ -269,6 +313,19 @@ export function ArenaView({ state, arenaId, actingAs, mine, status, onEnd }: { s
   const focus: Cell | null = focusUnit ? [focusUnit.x, focusUnit.y] : null
   const aimedId = aimed?.id ?? null
 
+  // An attack plays on the board when its roll window closes.
+  useEffect(
+    () =>
+      onRollDone((roll) => {
+        const d = roll.detail
+        if (d?.kind !== 'attack' || !d.attacker || !d.defender || !d.rolls[0]) return
+        const miss = d.rolls[0].outcome === 'miss' || d.rolls[0].outcome === 'fumble'
+        const dmg = (d.damage ?? []).reduce((n, x) => n + x.total, 0)
+        blows.current.push({ from: d.attacker, to: d.defender, text: miss ? 'Miss' : String(dmg), miss, t0: performance.now() })
+        setBlowTick((n) => n + 1)
+      }),
+    [],
+  )
   // Units walk cell by cell: a new position starts a walk along the cells the server says it crossed (else straight there).
   useEffect(() => {
     if (!view) return
@@ -294,21 +351,27 @@ export function ArenaView({ state, arenaId, actingAs, mine, status, onEnd }: { s
         if (done) walks.current.delete(id)
         else moving.set(id, at)
       }
+      blows.current = blows.current.filter((b) => now - b.t0 < BLOW_MS)
+      for (const b of blows.current) {
+        const l = lunge(b, view, now)
+        if (l && !moving.has(l.id)) moving.set(l.id, l.at)
+      }
       const shown = moving.size ? { ...view, units: view.units.map((u) => (moving.has(u.id) ? { ...u, x: moving.get(u.id)![0], y: moving.get(u.id)![1] } : u)) } : view
       base.current = baseFor(base.current, view, g, image, props, atlas)
       draw(ctx, shown, g, base.current.base, hover, focus, image, aimed ? aim : null, props, atlas, seen.current)
+      for (const b of blows.current) drawBlow(ctx, g, view, b, now)
       // The camera follows the creature whose turn it is while it walks.
-      const follow = view.current ? moving.get(view.current) : undefined
+      const follow = view.current && walks.current.has(view.current) ? moving.get(view.current) : undefined
       const el = box.current
       if (follow && el) {
         const [cx, cy] = groundCentre(g, follow[0], follow[1])
         el.scrollTo({ left: cx * scale - el.clientWidth / 2, top: cy * scale - el.clientHeight / 2, behavior: 'instant' })
       }
-      if (walks.current.size) frame.current = requestAnimationFrame(paint)
+      if (walks.current.size || blows.current.length) frame.current = requestAnimationFrame(paint)
     }
     paint(performance.now())
     return () => cancelAnimationFrame(frame.current)
-  }, [view, hover, focus, image, tick, aim, aimed, props, atlas, scale]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [view, hover, focus, blowTick, image, tick, aim, aimed, props, atlas, scale]) // eslint-disable-line react-hooks/exhaustive-deps
   // The board may be bigger than the screen: bring the creature whose turn it is into the middle.
   const turnKey = `${view?.id}:${view?.current}:${view?.round}`
   useEffect(() => {

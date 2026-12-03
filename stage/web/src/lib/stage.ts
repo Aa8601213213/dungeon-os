@@ -168,6 +168,9 @@ export interface RollDetail {
   /** Only when the players may see it (a hidden DC or a monster's AC is left out). */
   target?: { label: string; value: number }
   rolls: RollEntry[]
+  /** An attack: who swung at whom (ids), so the board can show the blow when the window closes. */
+  attacker?: string
+  defender?: string
   damage?: { type: string; expr: string; faces: number[]; /** One entry per die type, so the tray can draw the right dice. Absent in old rolls. */ groups?: { die: string; faces: number[] }[]; total: number }[]
 }
 

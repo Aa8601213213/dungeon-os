@@ -1,6 +1,8 @@
 // "Rolling": the stage has a roll that the roll window has not finished showing. What the roll did (HP) is held back until it ends.
 import { useRef, useSyncExternalStore } from 'react'
 
+import type { Roll } from '@/lib/stage'
+
 let played = 0
 const listeners = new Set<() => void>()
 
@@ -28,4 +30,17 @@ export function useHeld<T>(value: T, rolling: boolean): T {
   const held = useRef(value)
   if (!rolling) held.current = value
   return held.current
+}
+
+const finished = new Set<(roll: Roll) => void>()
+
+/** The roll window calls this when it has closed on a roll (or at once with the window off). */
+export function rollDone(roll: Roll): void {
+  finished.forEach((f) => f(roll))
+}
+
+/** Listen for finished rolls. The board plays the blow of an attack here. Returns the way to stop. */
+export function onRollDone(f: (roll: Roll) => void): () => void {
+  finished.add(f)
+  return () => void finished.delete(f)
 }

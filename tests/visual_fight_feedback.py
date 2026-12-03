@@ -37,7 +37,14 @@ MAC_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 CHROME = shutil.which("google-chrome") or (MAC_CHROME if Path(MAC_CHROME).exists() else None)
 CANVAS = "document.querySelector('canvas[aria-label^=\"The board\"]')"
 # The ring colour of a pointed-at target (#ffd24a) as pixels on the board.
+def pixels(r: int, g: int, b: int) -> str:
+    return f"(() => {{ const c = {CANVAS}; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] === {r} && d[i + 1] === {g} && d[i + 2] === {b}) n++; return n }})()"
+
+
 RING = f"(() => {{ const c = {CANVAS}; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] === 255 && d[i + 1] === 210 && d[i + 2] === 74) n++; return n }})()"
+
+
+NUMBER = pixels(255, 107, 94)  # the damage number (#ff6b5e)
 
 
 async def move_to(page: Page, selector: str) -> None:
@@ -96,11 +103,22 @@ async def scenarios(page: Page, c: Path, arena_id: str) -> None:
     check("the sheet lost HP", after != before, f"{before} -> {after}")
     check("the roll window is open", await rolling(page))
     check("the turn bar still shows the HP from before the roll", await hp_of(page, "Aragorn") == before, f"{await hp_of(page, 'Aragorn')} vs {before}")
-    for _ in range(40):
-        if not await rolling(page):
+    early = 0  # the damage number must not show while the window is open
+    late = 0
+    for _ in range(200):
+        open_ = await rolling(page)
+        n = await page.eval(NUMBER)
+        if open_:
+            early += n
+        elif n:
+            late = n
+            await page.shot("blow")
             break
-        await asyncio.sleep(0.5)
-    await asyncio.sleep(0.5)
+        await asyncio.sleep(0.1)
+    check("no damage number on the board while the roll window is open", early == 0, str(early))
+    check("when the window closes, the damage number floats over the target", late > 0, str(late))
+    await asyncio.sleep(1.5)
+    check("it fades after a moment", await page.eval(NUMBER) == 0)
     await page.shot("hp-shown")
     check("when the window closes the bar shows the new HP", await hp_of(page, "Aragorn") == after, f"{await hp_of(page, 'Aragorn')} vs {after}")
 
