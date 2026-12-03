@@ -15,11 +15,11 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from dnd_cli import character  # noqa: E402
+from dnd_cli import character, effects  # noqa: E402
 from dnd_cli.combat import encounters, records, tracker  # noqa: E402
 from stage import board, hand, improvise  # noqa: E402
 from tests.test_board import dark, setup  # noqa: E402
-from tests.test_rules import Fixed  # noqa: E402
+from tests.test_rules import Fixed, staged  # noqa: E402
 
 PASS = FAIL = 0
 
@@ -73,6 +73,17 @@ def test_listing() -> None:
               and spent["feature:Second Wind"]["why"] is None)
 
 
+def test_odds_with_gear() -> None:
+    print("hand: the odds count a +1 weapon")
+    with tempfile.TemporaryDirectory() as tmp:
+        c, state, a = setup(Path(tmp), at={"goblin#1": (3, 3)})
+        state["active_encounter"]["monsters"]["goblin#1"]["ac"] = 14  # Longsword +5 needs a 9: 60%, even odds
+        odds = lambda: by_id(by_id(hand.listing(c, state, a, "aragorn"))["attack:Longsword"]["targets"])["goblin#1"]["odds"]  # noqa: E731
+        check("without gear the odds are even", odds() == "even odds")
+        effects.add(c, "aragorn", "magic-weapon-1")
+        check("a +1 weapon makes it 65%: good odds", odds() == "good odds")
+
+
 def test_spells() -> None:
     print("hand: spells")
     with tempfile.TemporaryDirectory() as tmp:
@@ -102,6 +113,16 @@ def test_spells() -> None:
         check("a spell attack needs a target, an area needs an aim", "target" in (raises(lambda: hand.act(c, state, a, "aragorn", "spell:fire-bolt")) or "")
               and "aim" in (raises(lambda: hand.act(c, state, a, "aragorn", "spell:burning-hands")) or ""))
         state["active_encounter"]["resources"]["aragorn"] = {}
+        a["bystanders"] = {"mara-shop": {"x": 3, "y": 3}}
+        try:
+            hand.act(c, state, a, "aragorn", "spell:burning-hands", aim=(5, 3), rng=Fixed(10, 3, 3, 3, 12, 12))
+            asked = None
+        except board.NeedsConfirm as e:
+            asked = str(e)
+        check("an area that catches a bystander asks first, and changes nothing", asked and "bystander" in asked and "mara-shop" in a["bystanders"]
+              and not tracker.turn_used(state, "aragorn")["action"], str(asked))
+        a["bystanders"] = {}
+        state["active_encounter"]["resources"]["aragorn"] = {}
         a["units"]["boss"] = {"x": 3, "y": 3}
         state["active_encounter"]["monsters"]["boss"]["hp"]["current"] = 7  # it survived or fell above: stand it up
         lines = hand.act(c, state, a, "aragorn", "spell:burning-hands", aim=(5, 3), rng=Fixed(10, 3, 3, 3, 12, 12))
@@ -119,6 +140,14 @@ def test_actions() -> None:
         lines = hand.act(c, state, a, "aragorn", "shove", target="goblin#1", rng=Fixed(20, 1))
         check("a won shove pushes the creature 5 ft away and uses the bonus action", board.pos(a, "goblin#1") == (4, 3) and tracker.turn_used(state, "aragorn")["bonus"]
               and any("pushed 5 ft" in ln for ln in lines))
+        state["active_encounter"]["resources"]["aragorn"] = {}
+        a["units"]["goblin#1"] = {"x": 11, "y": 3}  # against the east wall
+        a["units"]["aragorn"] = {"x": 10, "y": 3}
+        feed = staged(c, lambda: hand.act(c, state, a, "aragorn", "shove", target="goblin#1", rng=Fixed(20, 1)))
+        check("a shove with no room to push knocks the creature prone", board.pos(a, "goblin#1") == (11, 3)
+              and any(x["condition"] == "prone" for x in state["active_encounter"]["conditions"]["goblin#1"]))
+        texts = [x["text"] for x in feed if x["type"] == "feed"]
+        check("the feed has one line, with the roll and the outcome", len(texts) == 1 and "against" in texts[0] and "knocked prone" in texts[0], str(feed))
         state["active_encounter"]["resources"]["aragorn"] = {}
         check("a shove at a creature that is not next to you is refused", "ft away" in (raises(lambda: hand.act(c, state, a, "aragorn", "shove", target="goblin#2")) or ""))
     with tempfile.TemporaryDirectory() as tmp:
@@ -259,7 +288,7 @@ def test_paladin() -> None:
 
 
 if __name__ == "__main__":
-    for t in (test_listing, test_spells, test_actions, test_improvise, test_items, test_paladin):
+    for t in (test_listing, test_odds_with_gear, test_spells, test_actions, test_improvise, test_items, test_paladin):
         t()
     print(f"\n{PASS} passed, {FAIL} failed")
     raise SystemExit(1 if FAIL else 0)

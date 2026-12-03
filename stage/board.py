@@ -731,6 +731,18 @@ def check_aim(a: dict, cid: str, ab: dict, aim) -> None:
         raise BoardError("A wall or a tall prop blocks the line there.")
 
 
+def area_bystanders(a: dict, cid: str, ab: dict, aim) -> list[str]:
+    """The bystanders an area covers: a zone draws them into the fight."""
+    cells = arena.shape_cells(ab["shape"], pos(a, cid), tuple(aim), (a["w"], a["h"]))
+    return [b for b, v in (a.get("bystanders") or {}).items() if (v["x"], v["y"]) in cells]
+
+
+def zone_confirm(campaign_dir: Path, state: dict, a: dict, cid: str, ab: dict, aim) -> str | None:
+    """Why a player should confirm an area ability: it catches a bystander, or someone at peace with the party (one question for all)."""
+    who = area_bystanders(a, cid, ab, aim) + covered_units(campaign_dir, state, a, cid, ab, aim)
+    return " ".join(why for t in who if (why := needs_confirm(state, a, cid, t))) or None
+
+
 def covered_units(campaign_dir: Path, state: dict, a: dict, cid: str, ab: dict, aim) -> list[str]:
     """The creatures an area covers (an ally too). A cone or a line never covers its caster."""
     cells = arena.shape_cells(ab["shape"], pos(a, cid), tuple(aim), (a["w"], a["h"]))
@@ -759,11 +771,9 @@ def use_zone(campaign_dir: Path, state: dict, a: dict, cid: str, ab: dict, aim, 
     if not abilities.available(rec, ab):
         raise BoardError(f"{rec['name']} cannot use {ab['name']} now.")
     check_aim(a, cid, ab, aim)
-    cells = arena.shape_cells(ab["shape"], pos(a, cid), tuple(aim), (a["w"], a["h"]))
     pulled: list[str] = []
-    for b, v in list((a.get("bystanders") or {}).items()):  # a copy: engage takes the bystander out
-        if (v["x"], v["y"]) in cells:
-            pulled += engage(campaign_dir, state, a, cid, b, rng)
+    for b in area_bystanders(a, cid, ab, aim):
+        pulled += engage(campaign_dir, state, a, cid, b, rng)
     targets = covered_units(campaign_dir, state, a, cid, ab, aim)
     spend_ability(campaign_dir, state, cid, ab)
     expr, dtype = ab["damage"][0]
@@ -806,7 +816,8 @@ def use_multiattack(campaign_dir: Path, state: dict, a: dict, cid: str, ab: dict
 
 
 def shove(campaign_dir: Path, state: dict, a: dict, cid: str, target: str, rng=None) -> list[str]:
-    """Athletics against the target's Athletics or Acrobatics. A win pushes it 5 ft straight away; into a hazard it takes 2d6."""
+    """Athletics against the target's Athletics or Acrobatics. A win pushes it 5 ft straight away (into a hazard it takes 2d6);
+    with no room to push, it is knocked prone. The outcome goes to the feed with the roll."""
     import random
 
     rng = rng or random
@@ -818,15 +829,19 @@ def shove(campaign_dir: Path, state: dict, a: dict, cid: str, target: str, rng=N
     mine = dice.d20(rng)[0] + records.skill_bonus(me, "athletics")
     theirs = dice.d20(rng)[0] + max(records.skill_bonus(foe, "athletics"), records.skill_bonus(foe, "acrobatics"))
     tracker.spend_turn(state, cid, "bonus", quiet=True)
-    rolls.stage_feed(f"{me['name']} shoves {foe['name']}: {mine} against {theirs}.")
     lines = pulled + [f"{cid} shoves {target}: Athletics {mine} against {theirs}."]
+    head = f"{me['name']} shoves {foe['name']}: {mine} against {theirs}."
     if mine < theirs:
+        rolls.stage_feed(f"{head} {foe['name']} holds its ground.")
         return lines + [f"{target} holds its ground."]
     dx, dy = (there[0] > here[0]) - (there[0] < here[0]), (there[1] > here[1]) - (there[1] < here[1])
     dest = (there[0] + dx, there[1] + dy)
     solid_cells, others = arena.blocked_cells(a) - {c for c in arena.blocked_cells(a) if a["grid"][c[1]][c[0]] == arena.HAZARD}, set(occupied(campaign_dir, state, a, skip=target))
-    if not (0 <= dest[0] < a["w"] and 0 <= dest[1] < a["h"]) or dest in solid_cells or dest in others:
-        return lines + [f"{target} is pushed, but something blocks the way: it does not move."]
+    if not (0 <= dest[0] < a["w"] and 0 <= dest[1] < a["h"]) or dest in solid_cells or dest in others:  # no room to push: knock it prone
+        encounters.condition(state, target, "add", "prone")
+        rolls.stage_feed(f"{head} Nowhere to go: {foe['name']} is knocked prone.")
+        return lines + [f"{target} is knocked prone: something blocks the way."]
+    rolls.stage_feed(f"{head} {foe['name']} is pushed 5 ft.")
     a["units"][target] = {"x": dest[0], "y": dest[1]}
     lines.append(f"{target} is pushed 5 ft.")
     if a["grid"][dest[1]][dest[0]] == arena.HAZARD:
