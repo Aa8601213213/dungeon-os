@@ -37,6 +37,7 @@ import re
 import sys
 import threading
 import time
+import traceback
 import unicodedata
 from collections.abc import Callable, Iterable
 from contextlib import asynccontextmanager
@@ -1806,6 +1807,9 @@ def create_app(
             return JSONResponse(await run_in_threadpool(go))
         except RulesError as e:
             return error(str(e), 404 if "no fight" in str(e) else 400)
+        except Exception as exc:  # a bug must not leave the player with a blank card: log it and say it
+            traceback.print_exc()
+            return error(f"The server could not build the hand ({type(exc).__name__}: {exc}).", 500)
 
     async def api_arena_hand(request: Request):
         stage = need()

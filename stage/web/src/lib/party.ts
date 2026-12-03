@@ -27,6 +27,8 @@ export interface PartyChar {
   race: string
   class: string
   level: number
+  /** XP, where this level starts and the next one starts (null at the top), and whether a level up is waiting. */
+  xp: { points: number; floor: number; next: number | null; ready: boolean }
   background?: string
   hp: { current?: number; max?: number; temp?: number }
   /** Points the player can spend to roll a failed check or save again. */
@@ -102,6 +104,19 @@ export interface Party {
   combat: { round: number; current: string | null; order: Entrant[] } | null
   /** Creatures on the stage that are not in the party: the targets of an Attack out of a fight, which starts one. */
   present?: { id: string; name: string }[]
+}
+
+/** `fresh`, but with the HP, death saves and health bands of `before`: what a roll has not shown yet stays hidden, the turn does not. */
+export function holdVitals(fresh: Party | null, before: Party | null): Party | null {
+  if (!fresh || !before || before === fresh) return fresh
+  return {
+    ...fresh,
+    characters: fresh.characters.map((c) => {
+      const b = before.characters.find((x) => x.id === c.id)
+      return b ? { ...c, hp: b.hp, death_saves: b.death_saves } : c
+    }),
+    combat: fresh.combat && { ...fresh.combat, order: fresh.combat.order.map((o) => ({ ...o, health: before.combat?.order.find((x) => x.id === o.id)?.health ?? o.health })) },
+  }
 }
 
 /** The party, read again each time the DM status changes (the DM writes the files during a turn) or after `refresh`. */

@@ -1,7 +1,7 @@
 import { memo, useState } from 'react'
 
 import { Hand } from '@/components/Hand'
-import { SlotPips, TURN_KINDS, TurnShape } from '@/components/Status'
+import { SlotPips, TURN_KINDS, TurnShape, XpBar, DeathPips, dying } from '@/components/Status'
 import { Progress } from '@/components/ui/8bit/progress'
 import type { Ability, HandView } from '@/lib/arena'
 import { useSkin } from '@/lib/hand'
@@ -182,6 +182,13 @@ export function Card({ c, party, active, canAct, refresh, onSheet, seat, mineIds
               {c.hp.temp ? ` +${c.hp.temp}` : ''}
             </span>
           </div>
+          <XpBar xp={c.xp} />
+          {dying(c) && (
+            <div className="mt-1 flex items-center gap-2 text-sm text-[var(--bad)]">
+              <DeathPips saves={c.death_saves} />
+              <span>{active ? 'Death save' : 'Down'}</span>
+            </div>
+          )}
         </div>
       </div>
 

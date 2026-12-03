@@ -1,3 +1,4 @@
+import { Progress } from '@/components/ui/8bit/progress'
 import { type PartyChar, ROMAN } from '@/lib/party'
 
 export const TURN_KINDS = [
@@ -87,5 +88,32 @@ export function CombatStatus({ c }: { c: PartyChar }) {
         ))}
       </div>
     </div>
+  )
+}
+
+/** XP toward the next level, thin, under the HP bar; a badge when a level up is waiting. */
+export function XpBar({ xp }: { xp: PartyChar['xp'] }) {
+  const span = xp.next === null ? 0 : xp.next - xp.floor
+  return (
+    <div className="mt-1 flex items-center gap-2" aria-label="Experience">
+      <Progress value={span ? Math.max(0, Math.min(100, ((xp.points - xp.floor) / span) * 100)) : 100} variant="retro" className="h-1.5 flex-1" progressBg="bg-[var(--gold)]" />
+      <span className="text-xs tabular-nums text-[var(--dim)]">XP {xp.points}{xp.next === null ? '' : `/${xp.next}`}</span>
+      {xp.ready && <span className="pixel-font bg-[var(--gold)] px-1 text-[8px] text-[var(--ink)]">Level up ready</span>}
+    </div>
+  )
+}
+
+/** A character at 0 HP who has not died: on their turn they roll a death save. */
+export const dying = (c: PartyChar | undefined): boolean => Boolean(c && c.hp.current === 0 && (c.death_saves?.failures ?? 0) < 3)
+
+/** The death saves so far: a skull, three pips for successes and three for failures. */
+export function DeathPips({ saves }: { saves?: PartyChar['death_saves'] }) {
+  const pip = (on: boolean, color: string, key: string) => <span key={key} className="size-2 border border-[var(--border)]" style={{ background: on ? color : 'transparent' }} />
+  return (
+    <span className="flex items-center gap-0.5" role="img" aria-label={`Death saves: ${saves?.successes ?? 0} successes, ${saves?.failures ?? 0} failures`}>
+      <span aria-hidden>☠</span>
+      {[0, 1, 2].map((i) => pip(i < (saves?.successes ?? 0), 'var(--good)', `s${i}`))}
+      {[0, 1, 2].map((i) => pip(i < (saves?.failures ?? 0), 'var(--bad)', `f${i}`))}
+    </span>
   )
 }

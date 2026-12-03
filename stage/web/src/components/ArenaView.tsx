@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/8bit/button'
 import { Hand } from '@/components/Hand'
@@ -6,6 +6,7 @@ import { CombatStatus } from '@/components/Status'
 import { WalkPad } from '@/components/WalkPad'
 import type { Ability, ArenaUnit, ArenaView as View, Cell, Preview } from '@/lib/arena'
 import { useHand, useSkin } from '@/lib/hand'
+import { onRollDone, useHeld, useRolling } from '@/lib/rolling'
 import { buildBase, byDepth, diamond, facing, frameAt, geometry, groundCentre, pick as pickCell, roomCentre, S, unitDepth, type Base, type Facing, type Geometry, type Style } from '@/lib/iso'
 import { type PropsInfo, usePropsInfo } from '@/lib/propAtlas'
 import { setDock } from '@/lib/dock'
@@ -137,6 +138,7 @@ function draw(
   g: Geometry,
   base: Base,
   hover: Cell | null,
+  focus: Cell | null,
   image: ImageLoader,
   aim: Preview | null,
   props: PropsInfo | undefined,
@@ -154,6 +156,7 @@ function draw(
   const current = view.units.find((u) => u.id === view.current)
   if (current) diamond(ctx, g, current.x, current.y, undefined, '#c9a96e', 2)
   if (hover) diamond(ctx, g, hover[0], hover[1], undefined, '#fff', 1)
+  if (focus) diamond(ctx, g, focus[0], focus[1], 'rgba(255, 210, 74, 0.25)', '#ffd24a', 3) // the target the player points at in the list
   ctx.setTransform(S, 0, 0, S, 0, 0)
   ctx.fillStyle = '#7fb2d6'
   for (const item of view.items) {
@@ -206,6 +209,48 @@ const STEP_MS = 190 // a straight step; a diagonal one takes 1.4 times as long, 
 const stepMs = (a: Cell, b: Cell) => (a[0] !== b[0] && a[1] !== b[1] ? STEP_MS * 1.4 : STEP_MS)
 
 /** Where a walking creature is at `now` (fractions of a cell), and whether it has arrived. */
+/** The blow of an attack, played when its roll window closes: the attacker lunges, the target flashes, the damage (or "Miss") floats up. */
+interface Blow {
+  from: string
+  to: string
+  text: string
+  miss: boolean
+  t0: number
+}
+const LUNGE_MS = 250
+const BLOW_MS = 1000
+
+/** The attacker, leaning toward the target for a moment. */
+function lunge(blow: Blow, view: View, now: number): { id: string; at: Cell } | null {
+  const t = (now - blow.t0) / LUNGE_MS
+  const a = view.units.find((u) => u.id === blow.from)
+  const b = view.units.find((u) => u.id === blow.to)
+  if (!a || !b || t >= 1 || reducedMotion()) return null
+  const k = 0.4 * Math.sin(Math.PI * t)
+  return { id: a.id, at: [a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k] }
+}
+
+/** The flash on the target and the number that rises from it. Drawn over the board. */
+function drawBlow(ctx: CanvasRenderingContext2D, g: Geometry, view: View, blow: Blow, now: number) {
+  const t = now - blow.t0
+  const u = view.units.find((x) => x.id === blow.to)
+  if (!u || t < LUNGE_MS / 2) return
+  const age = (t - LUNGE_MS / 2) / (BLOW_MS - LUNGE_MS / 2)
+  if (!blow.miss && age < 0.35) diamond(ctx, g, u.x, u.y, `rgba(229, 83, 79, ${0.55 * (1 - age / 0.35)})`)
+  const [cx, cy] = groundCentre(g, u.x, u.y)
+  ctx.setTransform(S, 0, 0, S, 0, 0)
+  ctx.globalAlpha = Math.min(1, 2 * (1 - age))
+  ctx.font = 'bold 14px sans-serif'
+  ctx.textAlign = 'center'
+  ctx.lineWidth = 3
+  ctx.strokeStyle = '#000'
+  const y = cy - 40 - 22 * age
+  ctx.strokeText(blow.text, cx, y)
+  ctx.fillStyle = blow.miss ? '#d8d8d8' : '#ff6b5e'
+  ctx.fillText(blow.text, cx, y)
+  ctx.globalAlpha = 1
+}
+
 function walkAt(w: Walk, now: number): { at: Cell; done: boolean } {
   let t = now - w.t0
   for (let i = 0; i + 1 < w.path.length; i++) {
@@ -226,13 +271,24 @@ function walkAt(w: Walk, now: number): { at: Cell; done: boolean } {
 export function ArenaView({ state, arenaId, actingAs, mine, status, onEnd }: { state: StageState; arenaId: string; actingAs: string | null; mine: string[]; status?: PartyChar | null; onEnd?: () => void }) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const view = useJson<View>(`/api/arena/${encodeURIComponent(arenaId)}`, state.versions?.[`arena:${arenaId}`] ?? 0)
+  const fresh = useJson<View>(`/api/arena/${encodeURIComponent(arenaId)}`, state.versions?.[`arena:${arenaId}`] ?? 0)
+  // The roll window shows the dice first: HP and who is down stay as they were until it closes.
+  const before = useHeld(fresh, useRolling(state.rolls))
+  const view = useMemo(
+    () =>
+      fresh && before && before !== fresh
+        ? { ...fresh, units: fresh.units.map((u) => { const b = before.units.find((x) => x.id === u.id); return b ? { ...u, hp: b.hp, health: b.health, down: b.down } : u }) }
+        : fresh,
+    [fresh, before],
+  )
   const g = geometry(view?.w ?? 16, view?.h ?? 10)
   const fit = useFitScale(box, g.width, g.height)
   const scale = Math.max(fit, MIN_SCALE) // a small screen scrolls the board a little rather than shrinking it to nothing
   const prefs = usePrefs()
   const walks = useRef(new Map<string, Walk>())
   const placed = useRef(new Map<string, Cell>())
+  const blows = useRef<Blow[]>([])
+  const [blowTick, setBlowTick] = useState(0)
   const frame = useRef(0)
   const [image, tick] = useImages()
   const props = usePropsInfo()
@@ -240,11 +296,12 @@ export function ArenaView({ state, arenaId, actingAs, mine, status, onEnd }: { s
   const base = useRef<{ sig: string; base: Base } | null>(null)
   const seen = useRef(new Map<string, Seen>())
   const [hover, setHover] = useState<[number, number] | null>(null)
+  const [focusId, setFocusId] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const busy = useRef(false)
   const canWalk = Boolean(view && actingAs && view.current === actingAs && !view.pending)
   const version = state.versions?.[`arena:${arenaId}`] ?? 0
-  const hand = useHand(canWalk ? actingAs : null, version)
+  const { hand, error: handError } = useHand(canWalk ? actingAs : null, version)
   const [skin, flipSkin] = useSkin()
   const [picked, setPicked] = useState<string | null>(null)
   const [ask, setAsk] = useState<{ path: string; body: Record<string, unknown>; why: string } | null>(null)
@@ -252,8 +309,23 @@ export function ArenaView({ state, arenaId, actingAs, mine, status, onEnd }: { s
   // The ability is read from the fresh hand, so its targets and reasons never go stale.
   const selected: Ability | null = hand?.abilities.find((ab) => ab.id === picked && !ab.why) ?? null
   const aimed = selected?.needs === 'aim' ? selected : null
+  const focusUnit = selected?.needs === 'target' ? view?.units.find((u) => u.id === focusId) : undefined
+  const focus: Cell | null = focusUnit ? [focusUnit.x, focusUnit.y] : null
   const aimedId = aimed?.id ?? null
 
+  // An attack plays on the board when its roll window closes.
+  useEffect(
+    () =>
+      onRollDone((roll) => {
+        const d = roll.detail
+        if (d?.kind !== 'attack' || !d.attacker || !d.defender || !d.rolls[0]) return
+        const miss = d.rolls[0].outcome === 'miss' || d.rolls[0].outcome === 'fumble'
+        const dmg = (d.damage ?? []).reduce((n, x) => n + x.total, 0)
+        blows.current.push({ from: d.attacker, to: d.defender, text: miss ? 'Miss' : String(dmg), miss, t0: performance.now() })
+        setBlowTick((n) => n + 1)
+      }),
+    [],
+  )
   // Units walk cell by cell: a new position starts a walk along the cells the server says it crossed (else straight there).
   useEffect(() => {
     if (!view) return
@@ -279,21 +351,27 @@ export function ArenaView({ state, arenaId, actingAs, mine, status, onEnd }: { s
         if (done) walks.current.delete(id)
         else moving.set(id, at)
       }
+      blows.current = blows.current.filter((b) => now - b.t0 < BLOW_MS)
+      for (const b of blows.current) {
+        const l = lunge(b, view, now)
+        if (l && !moving.has(l.id)) moving.set(l.id, l.at)
+      }
       const shown = moving.size ? { ...view, units: view.units.map((u) => (moving.has(u.id) ? { ...u, x: moving.get(u.id)![0], y: moving.get(u.id)![1] } : u)) } : view
       base.current = baseFor(base.current, view, g, image, props, atlas)
-      draw(ctx, shown, g, base.current.base, hover, image, aimed ? aim : null, props, atlas, seen.current)
+      draw(ctx, shown, g, base.current.base, hover, focus, image, aimed ? aim : null, props, atlas, seen.current)
+      for (const b of blows.current) drawBlow(ctx, g, view, b, now)
       // The camera follows the creature whose turn it is while it walks.
-      const follow = view.current ? moving.get(view.current) : undefined
+      const follow = view.current && walks.current.has(view.current) ? moving.get(view.current) : undefined
       const el = box.current
       if (follow && el) {
         const [cx, cy] = groundCentre(g, follow[0], follow[1])
         el.scrollTo({ left: cx * scale - el.clientWidth / 2, top: cy * scale - el.clientHeight / 2, behavior: 'instant' })
       }
-      if (walks.current.size) frame.current = requestAnimationFrame(paint)
+      if (walks.current.size || blows.current.length) frame.current = requestAnimationFrame(paint)
     }
     paint(performance.now())
     return () => cancelAnimationFrame(frame.current)
-  }, [view, hover, image, tick, aim, aimed, props, atlas, scale]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [view, hover, focus, blowTick, image, tick, aim, aimed, props, atlas, scale]) // eslint-disable-line react-hooks/exhaustive-deps
   // The board may be bigger than the screen: bring the creature whose turn it is into the middle.
   const turnKey = `${view?.id}:${view?.current}:${view?.round}`
   useEffect(() => {
@@ -450,11 +528,15 @@ export function ArenaView({ state, arenaId, actingAs, mine, status, onEnd }: { s
       <div className="relative h-[15rem] shrink-0 overflow-hidden border-t-2 border-[var(--border)]">
         <div className="flex h-full flex-col [&>*]:h-full [&>*]:max-h-full">
           {hand && canWalk ? (
-            <Hand key={hand.who} hand={hand} skin={skin} onSkin={flipSkin} status={status} onEnd={onEnd} selected={selected} onPick={pick} objects={view.props.filter((p) => p.kind !== 'item' && !isBlock(p.kind)).map((p) => ({ id: p.id, name: p.kind.replace(/_/g, ' ') }))} onTarget={act} onImprovise={improvise} onCancel={() => setPicked(null)} />
+            <Hand key={hand.who} hand={hand} skin={skin} onSkin={flipSkin} status={status} onEnd={onEnd} selected={selected} onPick={pick} objects={view.props.filter((p) => p.kind !== 'item' && !isBlock(p.kind)).map((p) => ({ id: p.id, name: p.kind.replace(/_/g, ' ') }))} onTarget={act} onFocus={setFocusId} onImprovise={improvise} onCancel={() => setPicked(null)} />
           ) : (
             <div className="flex flex-col gap-2 overflow-y-auto bg-black/85 p-2 text-xs">
               {status && <CombatStatus c={status} />}
-              <p className="text-sm text-[var(--dim)]">{view.current ? `${name(view.current)} acts…` : 'Waiting…'}</p>
+              {canWalk && handError ? (
+                <p className="text-sm text-[var(--bad)]">Your actions did not load. {handError} Type what you do to the DM.</p>
+              ) : (
+                <p className="text-sm text-[var(--dim)]">{view.current ? `${name(view.current)} acts…` : 'Waiting…'}</p>
+              )}
             </div>
           )}
         </div>

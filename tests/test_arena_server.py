@@ -7,6 +7,8 @@ Plain asserts so no test runner is needed.
 
 from __future__ import annotations
 
+import io
+import contextlib
 import asyncio
 import json
 import sys
@@ -141,6 +143,16 @@ async def routes(c: Path, state: dict) -> None:
     status, r = await api(app, "GET", "/api/arena/hand?who=aragorn", device=OTHER)
     check("only the player of the character gets the hand", status == 403)
     check("an unknown character has no hand", (await api(app, "GET", "/api/arena/hand?who=nobody"))[0] == 404)
+    from stage import hand as hand_mod
+    real = hand_mod.listing
+    hand_mod.listing = lambda *args, **kw: {}["broken"]  # a bug in the hand: the card must say so, not go blank
+    try:
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            status, r = await api(app, "GET", "/api/arena/hand?who=aragorn")
+    finally:
+        hand_mod.listing = real
+    check("a bug in the hand answers 500 with words, and is logged", status == 500 and "KeyError" in r["error"] and "KeyError" in err.getvalue(), str(r))
     status, r = await api(app, "POST", "/api/arena/act", {"who": "aragorn", "ability": "dash"})
     check("an ability of the hand is done from the stage", status == 200 and tracker.has_condition(tracker.load_state(c), "aragorn", "dashing") and r["lines"])
     status, r = await api(app, "POST", "/api/arena/act", {"who": "aragorn", "ability": "dash"})
@@ -199,6 +211,31 @@ async def routes(c: Path, state: dict) -> None:
     check("an action the board does not run yet says so", status == 400 and "board" in r["error"], str(r))
     status, r = await api(app, "POST", "/api/action", {"who": "aragorn", "action": "feature:Second Wind"})
     check("a class feature from the card works and is not sent to the DM", status == 200 and not sent and r["lines"])
+
+    # a won Shove with room to push moves the target, and the board keeps it
+    from dnd_cli.combat import records as _records
+    st = tracker.load_state(c)
+    spent = st["active_encounter"]["resources"].get("aragorn")
+    st["active_encounter"]["resources"]["aragorn"] = {}
+    tracker.save_state(c, st)
+    board_now = arena.load(c, arena_id)
+    ax, ay = board.pos(board_now, "aragorn")
+    row = next((dx, dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if all(
+        0 <= ax + k * dx < board_now["w"] and 0 <= ay + k * dy < board_now["h"] and (ax + k * dx, ay + k * dy) not in arena.blocked_cells(board_now)
+        and (ax + k * dx, ay + k * dy) not in board.occupied(c, st, board_now, skip="goblin#1") for k in (1, 2)))
+    board_now["units"]["goblin#1"] = {"x": ax + row[0], "y": ay + row[1]}
+    arena.save(c, arena_id, board_now)
+    real_bonus = _records.skill_bonus
+    _records.skill_bonus = lambda rec, skill: 100 if rec["kind"] == "pc" else -100  # the shover always wins
+    try:
+        status, r = await api(app, "POST", "/api/arena/act", {"who": "aragorn", "ability": "shove", "target": "goblin#1"})
+    finally:
+        _records.skill_bonus = real_bonus
+    moved = board.pos(arena.load(c, arena_id), "goblin#1")
+    check("a won Shove moves the target 5 ft away, and the saved board has it", status == 200 and moved == (ax + 2 * row[0], ay + 2 * row[1]), f"{status} {r} {moved}")
+    st = tracker.load_state(c)
+    st["active_encounter"]["resources"]["aragorn"] = spent  # as the checks below expect
+    tracker.save_state(c, st)
 
     # improvise: the DM hears the words and a suggested ruling
     status, r = await api(app, "POST", "/api/arena/improvise", {"who": "aragorn", "text": "I throw a bottle"})

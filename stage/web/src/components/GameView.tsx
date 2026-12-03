@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Popover } from 'radix-ui'
 
 import { CharacterCreator } from '@/components/CharacterCreator'
@@ -26,7 +26,8 @@ import { StageView } from '@/components/StageView'
 import { TurnBar } from '@/components/TurnBar'
 import { Button } from '@/components/ui/8bit/button'
 import { Input } from '@/components/ui/8bit/input'
-import { useParty } from '@/lib/party'
+import { holdVitals, useParty } from '@/lib/party'
+import { useHeld, useRolling } from '@/lib/rolling'
 import { recallSeats, rememberSeats, savedName, useMe } from '@/lib/seats'
 import { type Layout, type Mode, useView, useWide } from '@/lib/view'
 import { postJson, sendInput, titleCase, useStage } from '@/lib/stage'
@@ -58,7 +59,9 @@ export function GameView({ onMenu }: { onMenu: () => void }) {
   const [showParty, setShowParty] = useState(true)
   const [partyOpen, setPartyOpen] = useState(false) // the party panel as an overlay, on a screen too small to hold it
   const [sheet, setSheet] = useState<string | null>(null)
-  const { party, refresh } = useParty(`${state?.dm.status ?? 'starting'}:${state?.seats.length ?? 0}:${state?.arena ? (state.versions?.[`arena:${state.arena}`] ?? 0) : 0}`)
+  const { party: fresh, refresh } = useParty(`${state?.dm.status ?? 'starting'}:${state?.seats.length ?? 0}:${state?.arena ? (state.versions?.[`arena:${state.arena}`] ?? 0) : 0}`)
+  const before = useHeld(fresh, useRolling(state?.rolls))
+  const party = useMemo(() => holdVitals(fresh, before), [fresh, before]) // HP waits for the roll window; the turn does not
   const me = useMe(state)
   const { mode, setMode, chosen: roleChosen, hand, setHand } = useView()
   const wide = useWide()
